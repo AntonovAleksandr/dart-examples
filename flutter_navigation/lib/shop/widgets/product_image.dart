@@ -1,5 +1,5 @@
 // Картинка товара — одна на всё приложение: плитки, ленты, галерея, баннер, разделы.
-//   • фото-пэкшот на светлой подложке: белый фон снимка «умножаем» на цвет подложки — швов нет;
+//   • фото заполняет карточку целиком (cover), без полей: обрезаются края фона, а не вещь;
 //   • ракурс: спереди — фото 1, сзади — фото 2 (если есть), деталь — фото 1 крупным планом;
 //   • фото нет (или не загрузилось) — рисуем GarmentArt.
 import 'package:cupertino_ui/cupertino_ui.dart';
@@ -9,8 +9,11 @@ import '../data/product_photos.dart';
 import '../model/product.dart';
 import 'garment_art.dart';
 
-/// Светлая подложка фото: не белая — на графите не режет глаз.
+/// Подложка на время загрузки фото.
 const _photoBackground = Color(0xFFEDEDEB);
+
+/// Куда сдвигать кадр при обрезке: чуть выше центра — у одежды важнее верх.
+const _photoFocus = Alignment(0, -0.15);
 
 /// Картинка товара: фото, если есть, иначе рисунок GarmentArt.
 class ProductImage extends StatelessWidget {
@@ -45,7 +48,7 @@ class ProductImage extends StatelessWidget {
   }
 }
 
-/// Снимок на светлой подложке с тонкой внутренней рамкой.
+/// Снимок во всю карточку с тонкой внутренней рамкой.
 class _Photo extends StatelessWidget {
   const _Photo({required this.path, required this.product, required this.view});
 
@@ -68,19 +71,14 @@ class _Photo extends StatelessWidget {
             final scale = detail ? 2.2 : 1.0;
             final width = box.maxWidth.isFinite ? box.maxWidth : 400.0;
             final cacheWidth = _bucket(width * scale * MediaQuery.devicePixelRatioOf(context));
-            final image = Padding(
-              padding: EdgeInsets.all(detail ? 0 : width * 0.08),
-              child: Image.asset(
-                path,
-                fit: BoxFit.contain,
-                cacheWidth: cacheWidth,
-                gaplessPlayback: true,
-                // Белый фон снимка × цвет подложки = цвет подложки: фото «растворяется» в плитке.
-                color: _photoBackground,
-                colorBlendMode: BlendMode.multiply,
-                frameBuilder: _fadeIn,
-                errorBuilder: (context, error, stack) => _PaintedImage(product: product, view: view),
-              ),
+            final image = Image.asset(
+              path,
+              fit: BoxFit.cover,
+              alignment: _photoFocus,
+              cacheWidth: cacheWidth,
+              gaplessPlayback: true,
+              frameBuilder: _fadeIn,
+              errorBuilder: (context, error, stack) => _PaintedImage(product: product, view: view),
             );
             if (!detail) return SizedBox.expand(child: image);
             // Деталь — тот же снимок крупно: верх-середина, где фактура и отделка.
