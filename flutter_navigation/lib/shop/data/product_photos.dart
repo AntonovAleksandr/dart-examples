@@ -1,0 +1,21 @@
+// Фото товаров по id: первое — главное, остальные — доп. ракурсы (авторы — assets/products/CREDITS.md).
+const productPhotos = <String, List<String>>{
+  '1': ['assets/products/p1_1.jpg'],
+  '2': ['assets/products/p2_1.jpg'],
+  '3': ['assets/products/p3_1.jpg'],
+  '4': ['assets/products/p4_1.jpg'],
+  '5': ['assets/products/p5_1.jpg'],
+  '6': ['assets/products/p6_1.jpg'],
+  '7': ['assets/products/p7_1.jpg'],
+  '8': ['assets/products/p8_1.jpg'],
+  '9': ['assets/products/p9_1.jpg'],
+  '10': ['assets/products/p10_1.jpg'],
+  '11': ['assets/products/p11_1.jpg'],
+  '12': ['assets/products/p12_1.jpg'],
+  '13': ['assets/products/p13_1.jpg'],
+  '14': ['assets/products/p14_1.jpg', 'assets/products/p14_2.jpg'],
+  '15': ['assets/products/p15_1.jpg'],
+  '16': ['assets/products/p16_1.jpg'],
+  '17': ['assets/products/p17_1.jpg'],
+  '18': ['assets/products/p18_1.jpg'],
+};

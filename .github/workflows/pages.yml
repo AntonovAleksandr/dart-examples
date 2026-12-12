@@ -1,0 +1,57 @@
+# Публикация на GitHub Pages: веб-версия MyShop (flutter_navigation) + колода лекции.
+#   • сайт:   https://antonovaleksandr.github.io/dart-examples/
+#   • колода: https://antonovaleksandr.github.io/dart-examples/slides/flutter-navigation.html
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Сборка веб-версии
+        working-directory: flutter_navigation
+        run: |
+          flutter pub get
+          flutter build web --release --base-href /dart-examples/
+
+      - name: Сайт = приложение + колода
+        run: |
+          # Pages не умеет отдавать index.html на любой путь: 404.html — та же страница,
+          # иначе прямые ссылки вида /catalog/dresses и обновление страницы дают 404.
+          cp flutter_navigation/build/web/index.html flutter_navigation/build/web/404.html
+          mkdir -p flutter_navigation/build/web/slides
+          cp slides/*.html flutter_navigation/build/web/slides/
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: flutter_navigation/build/web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

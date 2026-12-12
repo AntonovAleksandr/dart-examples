@@ -1,0 +1,31 @@
+name: flutter_navigation
+description: "MyShop — учебное фешен-приложение: эволюция навигации во Flutter."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.13.0
+
+dependencies:
+  auto_route: ^11.2.0
+  cupertino_icons: ^2.0.0
+  cupertino_ui: ^1.1.8
+  flutter:
+    sdk: flutter
+  flutter_web_plugins:
+    sdk: flutter
+  octopus: ^0.0.9
+  yx_navigation: ^1.0.2
+  yx_navigation_flutter: ^1.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  auto_route_generator: ^10.7.0
+  build_runner: ^2.16.2
+
+flutter:
+  uses-material-design: false
+  assets:
+    - assets/products/
