@@ -62,6 +62,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return ShopPage(
       title: 'MyShop',
       navBar: false,
+      scrollStorageKey: 'home',
       pinned: PinnedHeaderSliver(child: HomeTopBar(onSearch: _searchFocus.requestFocus)),
       onRefresh: _refresh,
       slivers: [
@@ -168,8 +169,8 @@ class _SearchField extends StatelessWidget {
         controller: controller,
         focusNode: focusNode,
         placeholder: 'Поиск: худи, платье, кеды…',
-        style: AppText.body,
-        backgroundColor: AppColors.raised,
+        style: context.text.body,
+        backgroundColor: context.palette.raised,
         borderRadius: BorderRadius.circular(Radii.tile),
         padding: const EdgeInsetsDirectional.fromSTEB(Space.s, 12, Space.s, 12),
         onChanged: onChanged,
@@ -221,7 +222,7 @@ class HomeTopBar extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Text('MyShop', style: AppText.headline.copyWith(fontSize: 26, fontWeight: FontWeight.w800)),
+                Text('MyShop', style: context.text.headline.copyWith(fontSize: 26, fontWeight: FontWeight.w800)),
                 const SizedBox(width: Space.s),
                 const Expanded(
                   child: Align(alignment: Alignment.centerLeft, child: SectionLabel('зима 26')),
@@ -254,7 +255,7 @@ class _BarIcon extends StatelessWidget {
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          Icon(icon, color: AppColors.ink, size: 24),
+          Icon(icon, color: context.palette.ink, size: 24),
           if (badge > 0)
             Positioned(
               right: -2,
@@ -262,7 +263,7 @@ class _BarIcon extends StatelessWidget {
               child: Container(
                 width: 8,
                 height: 8,
-                decoration: const BoxDecoration(color: AppColors.accent, shape: BoxShape.circle),
+                decoration: BoxDecoration(color: context.palette.accent, shape: BoxShape.circle),
               ),
             ),
         ],
@@ -303,7 +304,6 @@ class _SaleBannerState extends State<SaleBanner> {
   /// Доля ширины баннера под картинку и её предел на широком экране.
   static const _imageShare = 0.34;
   static const _maxImageWidth = 260.0;
-  static const _gradientStart = Color(0xFF173341);
 
   // Время конца фиксируем один раз — иначе каждая перестройка сдвигала бы отсчёт.
   final _endsAt = DateTime.now().add(_saleDuration);
@@ -314,11 +314,11 @@ class _SaleBannerState extends State<SaleBanner> {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(Radii.card),
-        border: Border.all(color: AppColors.line, width: 0.5),
-        gradient: const LinearGradient(
+        border: Border.all(color: context.palette.line, width: 0.5),
+        gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [_gradientStart, AppColors.raised],
+          colors: [context.palette.accentTint, context.palette.raised],
         ),
       ),
       child: LayoutBuilder(
@@ -359,12 +359,12 @@ class _SaleText extends StatelessWidget {
       children: [
         Text(
           'До конца скидки −20%',
-          style: AppText.body.copyWith(color: AppColors.accent, fontWeight: FontWeight.w600),
+          style: context.text.body.copyWith(color: context.palette.accent, fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: Space.s),
         _Countdown(endsAt: endsAt),
         const SizedBox(height: Space.s),
-        const Text('Пальто, худи и платья — скидка −20%', style: AppText.muted),
+        Text('Пальто, худи и платья — скидка −20%', style: context.text.muted),
         const SizedBox(height: Space.m),
         CupertinoButton.filled(
           sizeStyle: CupertinoButtonSize.medium,
@@ -384,14 +384,12 @@ class _Countdown extends StatelessWidget {
 
   final DateTime endsAt;
 
-  static const _style = TextStyle(
-    fontSize: 56,
-    height: 1,
-    letterSpacing: -1.5,
-    fontWeight: FontWeight.w700,
-    color: AppColors.ink,
-    fontFeatures: [FontFeature.tabularFigures()],
-  );
+  static TextStyle _style(BuildContext context) => context.text.title.copyWith(
+        fontSize: 56,
+        height: 1,
+        letterSpacing: -1.5,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      );
 
   static String _format(Duration left) {
     String twoDigits(int value) => value.toString().padLeft(2, '0');
@@ -403,7 +401,7 @@ class _Countdown extends StatelessWidget {
     final repository = AppScope.repositoryOf(context);
     return StreamValueBuilder<Duration>(
       stream: () => repository.saleCountdown(endsAt),
-      builder: (context, left) => Text(left == null ? '--:--' : _format(left), style: _style),
+      builder: (context, left) => Text(left == null ? '--:--' : _format(left), style: _style(context)),
     );
   }
 }
@@ -422,6 +420,7 @@ class CategoryChipsBar extends StatelessWidget {
           child: LayoutBuilder(
             builder: (context, constraints) => HorizontalScroll(
               child: ListView.separated(
+                key: const PageStorageKey<String>('category-chips'),
                 scrollDirection: Axis.horizontal,
                 clipBehavior: Clip.none,
                 physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
@@ -454,11 +453,11 @@ class CategoryChip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: Space.m),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: AppColors.raised,
-          border: Border.all(color: AppColors.line, width: 0.5),
+          color: context.palette.raised,
+          border: Border.all(color: context.palette.line, width: 0.5),
           borderRadius: BorderRadius.circular(Radii.pill),
         ),
-        child: Text(category.title, style: AppText.body.copyWith(fontSize: 15)),
+        child: Text(category.title, style: context.text.body.copyWith(fontSize: 15)),
       ),
     );
   }
@@ -488,7 +487,7 @@ class SearchResults extends StatelessWidget {
             padding: const EdgeInsets.only(top: Space.l, bottom: Space.m),
             child: Text(
               'Нашлось ${products.length} ${pluralRu(products.length, 'товар', 'товара', 'товаров')}',
-              style: AppText.caption,
+              style: context.text.caption,
             ),
           ),
         ),

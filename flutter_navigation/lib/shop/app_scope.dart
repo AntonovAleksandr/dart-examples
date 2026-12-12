@@ -5,6 +5,7 @@
 //   • переключатель навигаций ставит AppScope над всеми роутерами — состояние переживает смену роутера.
 import 'package:flutter/widgets.dart';
 
+import '../core/theme_setting.dart';
 import '../navigation/debug/navigation_log.dart';
 import 'data/catalog_repository.dart';
 import 'state/favorites_scope.dart';
@@ -24,11 +25,14 @@ class AppDependencies {
   /// Переключатель бейджа «где мы» (адрес и глубина стопки поверх экрана).
   final showRouteBadge = ValueNotifier(false);
 
+  /// Тема: системная / светлая / тёмная. Здесь, над роутером, — переживает смену навигации.
+  final themeMode = ValueNotifier(AppThemeMode.system);
+
   /// Журнал навигации для вкладки «Навигация». Общий: переживает смену подхода.
   final navigationLog = NavigationLog();
 }
 
-/// Кладёт зависимости, сессию, подсветку перестроек и избранное над деревом приложения.
+/// Кладёт зависимости, сессию, подсветку перестроек, выбор темы и избранное над деревом приложения.
 class AppScope extends StatelessWidget {
   const AppScope({super.key, required this.dependencies, required this.child});
 
@@ -54,7 +58,10 @@ class AppScope extends StatelessWidget {
         session: dependencies.session,
         child: RebuildHighlightSetting(
           enabled: dependencies.showRebuilds,
-          child: FavoritesScope(initial: _initialFavoriteIds, child: child),
+          child: ThemeSetting(
+            mode: dependencies.themeMode,
+            child: FavoritesScope(initial: _initialFavoriteIds, child: child),
+          ),
         ),
       ),
     );

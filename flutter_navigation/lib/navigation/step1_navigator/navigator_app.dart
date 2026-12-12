@@ -3,11 +3,11 @@
 //   • именованные маршруты: параметр в имени (`/product/42`) или в `arguments`;
 //   • onGenerateRoute — одна точка, где имя превращается в экран;
 //   • у каждой вкладки свой Navigator — стопки не смешиваются;
-//   • guard — проверка перед каждым push, в каждом месте вызова.
+//   • guard — проверка перед каждым push, в каждом месте вызова;
+//   • restorationScopeId + restorablePushNamed + RestorableEnum вкладки — стопки переживают смерть процесса.
 // Ограничения: адрес в вебе знает только корневой Navigator; стопку нельзя «описать», только менять.
 import 'package:cupertino_ui/cupertino_ui.dart';
 
-import '../../core/theme.dart';
 import '../../shop/app_scope.dart';
 import '../../shop/model/product.dart';
 import '../../shop/navigation.dart';
@@ -21,7 +21,7 @@ import '../debug/navigation_debug_screen.dart';
 import '../debug/navigation_log.dart';
 import '../navigation_kind.dart';
 import '../product_transition.dart';
-import '../route_badge.dart';
+import '../app_chrome.dart';
 
 /// Имена маршрутов: корневой Navigator и Navigator'ы вкладок.
 abstract final class RouteNames {
@@ -76,9 +76,10 @@ class _NavigatorAppState extends State<NavigatorApp> {
         navigation: _navigation,
         child: CupertinoApp(
           title: 'MyShop · Navigator 1.0',
-          theme: appTheme,
           debugShowCheckedModeBanner: false,
-          builder: withRouteBadge,
+          // Восстановление: корневой Navigator и вкладки (restorationScopeId у CupertinoTabView).
+          restorationScopeId: 'app',
+          builder: buildAppChrome, // тема и бейдж «где мы»
           navigatorKey: _navigators.root,
           navigatorObservers: [_stacks.root],
           onGenerateRoute: _rootRoute,
@@ -115,12 +116,22 @@ class _NavigatorAppState extends State<NavigatorApp> {
   }
 }
 
-/// Параметры через `arguments` — объект, а не строка. Удобно, но в адрес не попадает.
+/// Параметры раздела через `arguments`. В адрес не попадают; для restorablePushNamed — только как Map строк.
 class CategoryArgs {
   const CategoryArgs(this.category, this.sort);
 
   final Category category;
   final Sort sort;
+
+  /// restorablePushNamed сохраняет arguments в bucket — нужны простые значения, не объект.
+  Map<String, String> toArguments() => {'category': category.slug, 'sort': sort.query};
+
+  static CategoryArgs? fromArguments(Object? arguments) {
+    if (arguments is! Map) return null;
+    final category = Category.fromSlug(arguments['category'] as String?);
+    if (category == null) return null;
+    return CategoryArgs(category, Sort.fromQuery(arguments['sort'] as String?));
+  }
 }
 
 /// Таблица маршрутов одной вкладки: имя → маршрут с экраном.
@@ -129,9 +140,8 @@ Route<Object?> _tabRoute(AppTab tab, RouteSettings settings) {
   final arguments = settings.arguments;
   // Параметр в имени маршрута — парсим сами: `['product', final id]` сразу достаёт id.
   if (uri.pathSegments case ['product', final id]) {
-    // Объект-превью — в arguments: в адрес не попадает. Переход — свой (см. product_transition.dart).
-    final preview = arguments is Product ? arguments : null;
-    return fadeScaleRoute(settings: settings, child: ProductScreen(id: id, preview: preview));
+    // Переход — свой (см. product_transition.dart). Превью-объекта нет: см. openProduct.
+    return fadeScaleRoute(settings: settings, child: ProductScreen(id: id));
   }
   final screen = _tabScreen(tab, uri, arguments);
   return CupertinoPageRoute(settings: settings, builder: (_) => screen);
@@ -139,11 +149,12 @@ Route<Object?> _tabRoute(AppTab tab, RouteSettings settings) {
 
 /// Экран вкладки по сегментам имени маршрута.
 Widget _tabScreen(AppTab tab, Uri uri, Object? arguments) {
+  final categoryArgs = CategoryArgs.fromArguments(arguments);
   return switch (uri.pathSegments) {
     [] => _tabRootScreen(tab),
     // Параметры в arguments.
-    ['category'] when arguments is CategoryArgs =>
-      CategoryScreen(category: arguments.category, sort: arguments.sort),
+    ['category'] when categoryArgs != null =>
+      CategoryScreen(category: categoryArgs.category, sort: categoryArgs.sort),
     ['orders'] => const OrdersScreen(),
     _ => NotFoundScreen(location: uri.toString()),
   };
@@ -175,10 +186,28 @@ class _TabsShell extends StatefulWidget {
   State<_TabsShell> createState() => _TabsShellState();
 }
 
-class _TabsShellState extends State<_TabsShell> {
-  AppTab _currentTab = AppTab.home;
+class _TabsShellState extends State<_TabsShell> with RestorationMixin {
+  // Активная вкладка — Restorable: после смерти процесса откроется та же вкладка.
+  final _restoredTab = RestorableEnum(AppTab.home, values: AppTab.values);
+
+  AppTab get _currentTab => _restoredTab.value;
 
   Map<AppTab, GlobalKey<NavigatorState>> get _navigatorKeys => widget.navigators.tabs;
+
+  @override
+  String get restorationId => 'tabs-shell';
+
+  @override
+  void restoreState(RestorationBucket? oldBucket, bool initialRestore) {
+    registerForRestoration(_restoredTab, 'tab');
+    widget.stacks.restoreActiveTab(_restoredTab.value);
+  }
+
+  @override
+  void dispose() {
+    _restoredTab.dispose();
+    super.dispose();
+  }
 
   void selectTab(AppTab tab) {
     if (tab == _currentTab) {
@@ -190,7 +219,7 @@ class _TabsShellState extends State<_TabsShell> {
   }
 
   void _showTab(AppTab tab) {
-    setState(() => _currentTab = tab);
+    setState(() => _restoredTab.value = tab);
     widget.stacks.activeTab = tab;
   }
 
@@ -223,6 +252,7 @@ class _TabsShellState extends State<_TabsShell> {
         enabled: isActive,
         child: CupertinoTabView(
           navigatorKey: _navigatorKeys[tab],
+          restorationScopeId: 'tab-${tab.name}', // без него restorablePushNamed не восстановится
           navigatorObservers: [widget.stacks.tabs[tab]!],
           onGenerateRoute: (settings) => _tabRoute(tab, settings),
         ),
@@ -267,27 +297,34 @@ class _ImperativeNavigation extends AppNavigation {
 
   @override
   void openCategory(BuildContext context, Category category, {Sort sort = Sort.popular}) {
-    Navigator.of(context).pushNamed(RouteNames.category, arguments: CategoryArgs(category, sort));
+    Navigator.restorablePushNamed(
+      context,
+      RouteNames.category,
+      arguments: CategoryArgs(category, sort).toArguments(),
+    );
   }
 
   @override
   void changeSort(BuildContext context, Category category, Sort sort) {
     // Только заменить экран в стопке: «поменять параметр» Navigator 1.0 не умеет.
-    Navigator.of(context).pushReplacementNamed(
+    Navigator.restorablePushReplacementNamed(
+      context,
       RouteNames.category,
-      arguments: CategoryArgs(category, sort),
+      arguments: CategoryArgs(category, sort).toArguments(),
     );
   }
 
+  /// restorablePushNamed: маршрут переживёт смерть процесса, но arguments должны сериализоваться —
+  /// объект-превью туда не положить. Здесь выбрали восстановимость, превью не передаём.
   @override
   void openProduct(BuildContext context, String id, {Product? preview}) {
-    Navigator.of(context).pushNamed(RouteNames.product(id), arguments: preview);
+    Navigator.restorablePushNamed(context, RouteNames.product(id));
   }
 
   /// Без context: Navigator активной вкладки — по его GlobalKey.
   @override
   void openProductFromOutside(String id) {
-    _navigators.currentNavigator(_stacks.activeTab)?.pushNamed(RouteNames.product(id));
+    _navigators.currentNavigator(_stacks.activeTab)?.restorablePushNamed(RouteNames.product(id));
   }
 
   @override
@@ -403,6 +440,9 @@ class _StackTracker extends ChangeNotifier {
 
   AppTab get activeTab => _activeTab;
 
+  /// Вкладку восстановили после смерти процесса — без записи в журнал.
+  void restoreActiveTab(AppTab tab) => _activeTab = tab;
+
   set activeTab(AppTab tab) {
     _log.expect(NavigationEventType.tab);
     _activeTab = tab;
@@ -435,10 +475,8 @@ class _StackTracker extends ChangeNotifier {
   }
 
   static Map<String, String> _routeParams(RouteSettings settings) {
-    final arguments = settings.arguments;
-    if (arguments is CategoryArgs) {
-      return {'category': arguments.category.slug, 'sort': arguments.sort.query};
-    }
+    final categoryArgs = CategoryArgs.fromArguments(settings.arguments);
+    if (categoryArgs != null) return categoryArgs.toArguments();
     // Имя вида `/product/5` — id в имени маршрута.
     if (Uri.parse(settings.name ?? '').pathSegments case ['product', final id]) return {'id': id};
     return const {};

@@ -22,11 +22,12 @@ class CatalogScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return ShopPage(
       title: 'Каталог',
+      scrollStorageKey: 'catalog',
       slivers: [
-        const ContentBox(
+        ContentBox(
           child: Padding(
-            padding: EdgeInsets.only(bottom: Space.m),
-            child: Text('Шесть разделов — зима 26', style: AppText.muted),
+            padding: const EdgeInsets.only(bottom: Space.m),
+            child: Text('Шесть разделов — зима 26', style: context.text.muted),
           ),
         ),
         ContentWidth(
@@ -86,9 +87,15 @@ class CategoryCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(category.title, style: AppText.lead, maxLines: 2, overflow: TextOverflow.ellipsis),
+                // Текст лежит на затемнённом фото — белый в обеих темах.
+                Text(
+                  category.title,
+                  style: context.text.lead.copyWith(color: const Color(0xFFFFFFFF)),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
                 const SizedBox(height: Space.xs),
-                Text('/${category.slug}', style: AppText.label),
+                Text('/${category.slug}', style: context.text.label.copyWith(color: const Color(0xCCFFFFFF))),
               ],
             ),
           ),
@@ -129,6 +136,8 @@ class _CategoryScreenState extends State<CategoryScreen> {
     final sort = widget.sort;
     return ShopPage(
       title: category.title,
+      // Ключ без sort: сменили сортировку на месте — прокрутка та же страница, тот же offset.
+      scrollStorageKey: 'category-${category.slug}',
       pinned: PinnedHeaderSliver(
         child: SortBar(category: category, sort: sort),
       ),
@@ -137,7 +146,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
         ContentBox(
           child: Padding(
             padding: const EdgeInsets.only(top: Space.s),
-            child: Text(category.blurb, style: AppText.muted),
+            child: Text(category.blurb, style: context.text.muted),
           ),
         ),
         ContentWidth(
@@ -190,7 +199,7 @@ class _CategoryProducts extends StatelessWidget {
                 Expanded(
                   child: Text(
                     '${shown.length} ${pluralRu(shown.length, 'товар', 'товара', 'товаров')}',
-                    style: AppText.caption,
+                    style: context.text.caption,
                   ),
                 ),
                 SaleFilterChip(selected: isOnlySale, onTap: onToggleSale),
@@ -230,14 +239,14 @@ class SaleFilterChip extends StatelessWidget {
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
         decoration: BoxDecoration(
-          color: selected ? AppColors.accent : AppColors.raised,
-          border: Border.all(color: selected ? AppColors.accent : AppColors.line, width: 0.5),
+          color: selected ? context.palette.accent : context.palette.raised,
+          border: Border.all(color: selected ? context.palette.accent : context.palette.line, width: 0.5),
           borderRadius: BorderRadius.circular(Radii.pill),
         ),
         child: Text(
           'Со скидкой',
-          style: AppText.caption.copyWith(
-            color: selected ? const Color(0xFF0B2A3A) : AppColors.ink,
+          style: context.text.caption.copyWith(
+            color: selected ? context.palette.onAccent : context.palette.ink,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -265,8 +274,8 @@ class SortBar extends StatelessWidget {
               children: [
                 CupertinoSlidingSegmentedControl<Sort>(
                   groupValue: sort,
-                  thumbColor: AppColors.line,
-                  backgroundColor: AppColors.raised,
+                  thumbColor: context.palette.line,
+                  backgroundColor: context.palette.raised,
                   // Меняем не состояние экрана, а адрес: ?sort=price. Экран перестроится из адреса.
                   onValueChanged: (value) {
                     if (value != null) context.navigation.changeSort(category, value);
@@ -277,7 +286,7 @@ class SortBar extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                         child: Text(
                           s.title,
-                          style: AppText.caption.copyWith(color: AppColors.ink, fontWeight: FontWeight.w500),
+                          style: context.text.caption.copyWith(color: context.palette.ink, fontWeight: FontWeight.w500),
                         ),
                       ),
                   },
@@ -286,7 +295,7 @@ class SortBar extends StatelessWidget {
                 Expanded(
                   child: Text(
                     '/catalog/${category.slug}?sort=${sort.query}',
-                    style: AppText.label,
+                    style: context.text.label,
                     textAlign: TextAlign.right,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,

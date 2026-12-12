@@ -21,7 +21,8 @@ export 'product_image.dart';
 ///   • `children` — обычные виджеты в колонке контента (не шире 1100, по центру);
 ///   • `slivers` — слайверы во всю ширину: сетку оборачивайте в ContentWidth, ленты — нет;
 ///   • `pinned` — шапка, прилипающая под навбаром; `onRefresh` — потянуть вниз, чтобы обновить;
-///   • `navBar: false` — без навбара: заголовок рисует сам экран (главная).
+///   • `navBar: false` — без навбара: заголовок рисует сам экран (главная);
+///   • `scrollStorageKey` — позиция прокрутки — в PageStorage вкладки: экран пересоздали — offset вернулся.
 class ShopPage extends StatelessWidget {
   const ShopPage({
     super.key,
@@ -32,6 +33,7 @@ class ShopPage extends StatelessWidget {
     this.pinned,
     this.onRefresh,
     this.navBar = true,
+    this.scrollStorageKey,
   });
 
   final String title;
@@ -42,18 +44,24 @@ class ShopPage extends StatelessWidget {
   final Future<void> Function()? onRefresh;
   final bool navBar;
 
+  /// Имя для PageStorageKey прокрутки; уникально в пределах маршрута.
+  final String? scrollStorageKey;
+
   @override
   Widget build(BuildContext context) {
     final refresh = onRefresh;
+    final storageKey = scrollStorageKey;
     return CupertinoPageScaffold(
       child: SkeletonPulse(
         child: CustomScrollView(
+          // Позиция прокрутки — в PageStorage вкладки (у каждого маршрута своё хранилище).
+          key: storageKey == null ? null : PageStorageKey<String>(storageKey),
           slivers: [
             if (navBar)
               CupertinoSliverNavigationBar(
                 largeTitle: Text(title),
                 trailing: trailing,
-                border: const Border(bottom: BorderSide(color: AppColors.line, width: 0.5)),
+                border: Border(bottom: BorderSide(color: context.palette.line, width: 0.5)),
               ),
             ?pinned,
             if (refresh != null) CupertinoSliverRefreshControl(onRefresh: refresh),
@@ -121,13 +129,13 @@ class GlassBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const side = BorderSide(color: AppColors.line, width: 0.5);
+    final side = BorderSide(color: context.palette.line, width: 0.5);
     return ClipRect(
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: AppColors.glass,
+            color: context.palette.glass,
             border: Border(top: top ? side : BorderSide.none, bottom: bottom ? side : BorderSide.none),
           ),
           child: child,
@@ -206,13 +214,13 @@ class ErrorState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(CupertinoIcons.exclamationmark_circle, size: 40, color: AppColors.muted),
+          Icon(CupertinoIcons.exclamationmark_circle, size: 40, color: context.palette.muted),
           const SizedBox(height: Space.m),
-          Text('$error', style: AppText.lead, textAlign: TextAlign.center),
+          Text('$error', style: context.text.lead, textAlign: TextAlign.center),
           const SizedBox(height: Space.s),
-          const Text(
+          Text(
             'Проверьте соединение и попробуйте ещё раз',
-            style: AppText.muted,
+            style: context.text.muted,
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: Space.m),
@@ -250,15 +258,15 @@ class EmptyState extends StatelessWidget {
           Container(
             width: 88,
             height: 88,
-            decoration: const BoxDecoration(color: AppColors.raised, shape: BoxShape.circle),
-            child: Icon(icon, size: 36, color: AppColors.muted),
+            decoration: BoxDecoration(color: context.palette.raised, shape: BoxShape.circle),
+            child: Icon(icon, size: 36, color: context.palette.muted),
           ),
           const SizedBox(height: Space.l),
-          Text(title, style: AppText.lead, textAlign: TextAlign.center),
+          Text(title, style: context.text.lead, textAlign: TextAlign.center),
           const SizedBox(height: Space.s),
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 320),
-            child: Text(subtitle, style: AppText.muted, textAlign: TextAlign.center),
+            child: Text(subtitle, style: context.text.muted, textAlign: TextAlign.center),
           ),
           if (action != null) ...[
             const SizedBox(height: Space.l),
@@ -327,8 +335,11 @@ class SkeletonBox extends StatefulWidget {
   final double? height;
   final double radius;
 
-  static const _dim = AppColors.raised;
-  static const _bright = Color(0xFF363636);
+  /// Цвета пульса: от поверхности к чуть более контрастному оттенку.
+  static (Color, Color) _pulseColors(AppPalette palette) {
+    if (palette.isDark) return (palette.raised, const Color(0xFF363636));
+    return (palette.raisedLow, const Color(0xFFE2E2DE));
+  }
 
   @override
   State<SkeletonBox> createState() => _SkeletonBoxState();
@@ -361,11 +372,12 @@ class _SkeletonBoxState extends State<SkeletonBox> {
   @override
   Widget build(BuildContext context) {
     final pulse = _pulse;
-    if (pulse == null) return _box(SkeletonBox._dim);
+    final (dim, bright) = SkeletonBox._pulseColors(context.palette);
+    if (pulse == null) return _box(dim);
     return AnimatedBuilder(
       animation: pulse._controller,
       builder: (context, _) =>
-          _box(Color.lerp(SkeletonBox._dim, SkeletonBox._bright, pulse._controller.value)!),
+          _box(Color.lerp(dim, bright, pulse._controller.value)!),
     );
   }
 }
@@ -449,7 +461,8 @@ class HeartButton extends StatelessWidget {
       child: Icon(
         liked ? CupertinoIcons.heart_fill : CupertinoIcons.heart,
         key: ValueKey(liked),
-        color: liked ? AppColors.accent : (glass ? AppColors.ink : AppColors.muted),
+        // На фото (glass) — белое сердце на тёмном круге в обеих темах.
+        color: liked ? context.palette.accent : (glass ? const Color(0xFFFFFFFF) : context.palette.muted),
         size: size,
       ),
     );
@@ -508,14 +521,14 @@ class ProductTile extends StatelessWidget {
             const SizedBox(height: 10),
             Text(
               product.title,
-              style: AppText.body.copyWith(fontSize: 15, height: 1.3, fontWeight: FontWeight.w500),
+              style: context.text.body.copyWith(fontSize: 15, height: 1.3, fontWeight: FontWeight.w500),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
             const SizedBox(height: Space.xs),
             PriceLine(product: product),
             const SizedBox(height: Space.xs),
-            _rating(),
+            _rating(context),
           ],
         ),
       ),
@@ -549,15 +562,15 @@ class ProductTile extends StatelessWidget {
   }
 
   /// «★ 4,8 · 120».
-  Widget _rating() {
+  Widget _rating(BuildContext context) {
     return Row(
       children: [
-        const Icon(CupertinoIcons.star_fill, size: 11, color: AppColors.muted),
+        Icon(CupertinoIcons.star_fill, size: 11, color: context.palette.muted),
         const SizedBox(width: Space.xs),
         Flexible(
           child: Text(
             '${product.ratingText} · ${product.reviewsCount}',
-            style: AppText.caption,
+            style: context.text.caption,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -569,14 +582,17 @@ class ProductTile extends StatelessWidget {
 
 /// Цена; при скидке рядом — старая, зачёркнутая.
 class PriceLine extends StatelessWidget {
-  const PriceLine({super.key, required this.product, this.style = AppText.price});
+  const PriceLine({super.key, required this.product, this.style});
 
   final Product product;
-  final TextStyle style;
+
+  /// По умолчанию — `context.text.price`.
+  final TextStyle? style;
 
   @override
   Widget build(BuildContext context) {
     final old = product.oldPriceText;
+    final priceStyle = style ?? context.text.price;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.baseline,
       textBaseline: TextBaseline.alphabetic,
@@ -584,7 +600,7 @@ class PriceLine extends StatelessWidget {
         Flexible(
           child: Text(
             product.priceText,
-            style: style,
+            style: priceStyle,
             maxLines: 1,
             softWrap: false,
             overflow: TextOverflow.fade,
@@ -595,7 +611,7 @@ class PriceLine extends StatelessWidget {
           Flexible(
             child: Text(
               old,
-              style: AppText.strike.copyWith(fontSize: (style.fontSize ?? 16) * 0.8),
+              style: context.text.strike.copyWith(fontSize: (priceStyle.fontSize ?? 16) * 0.8),
               maxLines: 1,
               softWrap: false,
               overflow: TextOverflow.fade,
@@ -609,7 +625,8 @@ class PriceLine extends StatelessWidget {
 
 /// «Таблетка» — короткая подпись поверх картинки.
 class Pill extends StatelessWidget {
-  const Pill(this.text, {super.key, this.color = AppColors.ink, this.background = const Color(0x8C212121)});
+  /// Подложка тёмная полупрозрачная и в светлой теме: «таблетка» лежит на фото.
+  const Pill(this.text, {super.key, this.color = const Color(0xFFFFFFFF), this.background = const Color(0x8C212121)});
 
   final String text;
   final Color color;
@@ -622,7 +639,7 @@ class Pill extends StatelessWidget {
       decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(Radii.pill)),
       child: Text(
         text.toUpperCase(),
-        style: AppText.label.copyWith(color: color, fontSize: 10.5, letterSpacing: 0.8, height: 1.2),
+        style: context.text.label.copyWith(color: color, fontSize: 10.5, letterSpacing: 0.8, height: 1.2),
       ),
     );
   }
@@ -636,20 +653,18 @@ class DiscountBadge extends StatelessWidget {
   final int percent;
   final bool large;
 
-  static const _text = Color(0xFF0B2A3A);
-
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: EdgeInsets.symmetric(horizontal: large ? 10 : 8, vertical: large ? 4 : 3),
-      decoration: BoxDecoration(color: AppColors.accent, borderRadius: BorderRadius.circular(Radii.pill)),
+      decoration: BoxDecoration(color: context.palette.accent, borderRadius: BorderRadius.circular(Radii.pill)),
       child: Text(
         '−$percent%',
         style: TextStyle(
           fontSize: large ? 15 : 12,
           height: 1.2,
           fontWeight: FontWeight.w800,
-          color: _text,
+          color: context.palette.onAccent,
           fontFeatures: const [FontFeature.tabularFigures()],
         ),
       ),
@@ -677,7 +692,7 @@ class RatingStars extends StatelessWidget {
                 ? CupertinoIcons.star_lefthalf_fill
                 : CupertinoIcons.star,
             size: size,
-            color: AppColors.ink,
+            color: context.palette.ink,
           ),
       ],
     );
@@ -752,7 +767,9 @@ class ProductRail extends StatefulWidget {
 }
 
 class _ProductRailState extends State<ProductRail> {
-  final _controller = ScrollController();
+  // keepScrollOffset: false — ленты не пишут offset в PageStorage: ключ у них общий с прокруткой
+  // страницы, и без этого лента «вспоминала» бы чужую позицию.
+  final _controller = ScrollController(keepScrollOffset: false);
 
   @override
   void dispose() {
@@ -879,14 +896,14 @@ class _RailArrow extends StatelessWidget {
               height: 40,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: const Color(0xE6212121),
+                color: context.palette.glass,
                 shape: BoxShape.circle,
-                border: Border.all(color: AppColors.line, width: 0.5),
+                border: Border.all(color: context.palette.line, width: 0.5),
               ),
               child: Icon(
                 forward ? CupertinoIcons.chevron_right : CupertinoIcons.chevron_left,
                 size: 18,
-                color: AppColors.ink,
+                color: context.palette.ink,
               ),
             ),
           ),
@@ -938,7 +955,7 @@ class SectionHeader extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (label != null) ...[SectionLabel(label!), const SizedBox(height: 6)],
-                Text(title, style: AppText.lead.copyWith(fontSize: 22, fontWeight: FontWeight.w700)),
+                Text(title, style: context.text.lead.copyWith(fontSize: 22, fontWeight: FontWeight.w700)),
               ],
             ),
           ),
@@ -947,7 +964,7 @@ class SectionHeader extends StatelessWidget {
               padding: EdgeInsets.zero,
               minimumSize: const Size(44, 32),
               onPressed: onAll,
-              child: Text('Все →', style: AppText.muted.copyWith(color: AppColors.accent)),
+              child: Text('Все →', style: context.text.muted.copyWith(color: context.palette.accent)),
             ),
         ],
       ),
@@ -991,7 +1008,7 @@ class BlockHeader extends StatelessWidget {
 /// Шелл с вкладками.
 ///   • мобилка: таб-бар снизу, под размытием — контент прокручивается под ним;
 ///   • веб и планшет (ширина ≥ 760): панель слева — на широком экране таб-бар неудобен.
-class AppShell extends StatelessWidget {
+class AppShell extends StatefulWidget {
   const AppShell({super.key, required this.current, required this.onSelect, required this.child});
 
   final AppTab current;
@@ -999,9 +1016,21 @@ class AppShell extends StatelessWidget {
   final Widget child;
 
   @override
+  State<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<AppShell> {
+  // Узкий ↔ широкий экран меняет родителя вкладок (Stack ↔ Row). GlobalKey переносит поддерево
+  // целиком: Navigator'ы вкладок, их стопки и прокрутка не пересоздаются.
+  final _contentKey = GlobalKey();
+
+  @override
   Widget build(BuildContext context) {
-    if (isWide(context)) return _SideRailLayout(current: current, onSelect: onSelect, child: child);
-    return _TabBarLayout(current: current, onSelect: onSelect, child: child);
+    final content = KeyedSubtree(key: _contentKey, child: widget.child);
+    if (isWide(context)) {
+      return _SideRailLayout(current: widget.current, onSelect: widget.onSelect, child: content);
+    }
+    return _TabBarLayout(current: widget.current, onSelect: widget.onSelect, child: content);
   }
 }
 
@@ -1079,7 +1108,7 @@ class _RailLogo extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('MyShop', style: AppText.headline.copyWith(fontSize: 26, fontWeight: FontWeight.w800)),
+          Text('MyShop', style: context.text.headline.copyWith(fontSize: 26, fontWeight: FontWeight.w800)),
           const SizedBox(height: 6),
           const SectionLabel('зима 26'),
         ],
@@ -1107,21 +1136,21 @@ class _TabBarLayout extends StatelessWidget {
       child: Stack(
         children: [
           MediaQuery(data: media.copyWith(padding: padding), child: child),
-          Positioned(left: 0, right: 0, bottom: 0, child: _tabBar()),
+          Positioned(left: 0, right: 0, bottom: 0, child: _tabBar(context)),
         ],
       ),
     );
   }
 
-  Widget _tabBar() {
+  Widget _tabBar(BuildContext context) {
     return CupertinoTabBar(
       currentIndex: current.index,
       onTap: (index) => onSelect(AppTab.values[index]),
       height: _tabBarHeight,
-      backgroundColor: AppColors.glass,
-      activeColor: AppColors.accent,
-      inactiveColor: AppColors.muted,
-      border: const Border(top: BorderSide(color: AppColors.line, width: 0.5)),
+      backgroundColor: context.palette.glass,
+      activeColor: context.palette.accent,
+      inactiveColor: context.palette.muted,
+      border: Border(top: BorderSide(color: context.palette.line, width: 0.5)),
       items: [
         for (final tab in AppTab.values)
           BottomNavigationBarItem(
@@ -1154,11 +1183,11 @@ class _RailItem extends StatelessWidget {
           duration: const Duration(milliseconds: 200),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
-            color: active ? AppColors.accent.withValues(alpha: 0.12) : const Color(0x00000000),
+            color: active ? context.palette.accent.withValues(alpha: 0.12) : const Color(0x00000000),
             borderRadius: BorderRadius.circular(10),
           ),
           child: IconTheme(
-            data: IconThemeData(color: active ? AppColors.accent : AppColors.muted, size: 22),
+            data: IconThemeData(color: active ? context.palette.accent : context.palette.muted, size: 22),
             child: Row(
               children: [
                 icon,
@@ -1166,8 +1195,8 @@ class _RailItem extends StatelessWidget {
                 Expanded(
                   child: Text(
                     title,
-                    style: AppText.body.copyWith(
-                      color: active ? AppColors.ink : AppColors.muted,
+                    style: context.text.body.copyWith(
+                      color: active ? context.palette.ink : context.palette.muted,
                       fontWeight: active ? FontWeight.w600 : FontWeight.w400,
                     ),
                   ),
@@ -1200,13 +1229,13 @@ class _Badge extends StatelessWidget {
             constraints: const BoxConstraints(minWidth: 16),
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
             decoration: BoxDecoration(
-              color: AppColors.accent,
+              color: context.palette.accent,
               borderRadius: BorderRadius.circular(Radii.pill),
             ),
             child: Text(
               '$count',
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.bg),
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: context.palette.bg),
             ),
           ),
         ),

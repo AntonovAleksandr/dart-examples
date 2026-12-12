@@ -6,6 +6,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../core/theme.dart';
+import '../../core/theme_setting.dart';
 import '../../core/ui.dart';
 import '../model/product.dart';
 import '../app_scope.dart';
@@ -51,7 +52,7 @@ class FavoritesScreen extends StatelessWidget {
             padding: const EdgeInsets.only(top: Space.s, bottom: Space.l),
             child: Text(
               '${products.length} ${pluralRu(products.length, 'вещь', 'вещи', 'вещей')} · ${formatRubles(total)}',
-              style: AppText.muted,
+              style: context.text.muted,
             ),
           ),
         ),
@@ -72,11 +73,46 @@ class ProfileScreen extends StatelessWidget {
       children: [
         ProfileHeader(name: session.name),
         const SizedBox(height: Space.l),
+        const _AppearanceGroup(),
         _PurchasesGroup(isSignedIn: session.isSignedIn),
         _AccountGroup(session: session),
         const _LectureGroup(),
         // Есть только в общем запуске (lib/main.dart); в main_*.dart блока нет.
         const NavigationSwitcherSection(),
+      ],
+    );
+  }
+}
+
+/// «Внешний вид»: тема — системная, светлая или тёмная.
+class _AppearanceGroup extends StatelessWidget {
+  const _AppearanceGroup();
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = ThemeSetting.of(context);
+    return SettingsGroup(
+      title: 'Внешний вид',
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(Space.m),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Тема', style: context.text.body),
+              const SizedBox(height: Space.s),
+              CupertinoSlidingSegmentedControl<AppThemeMode>(
+                groupValue: selected,
+                children: {
+                  for (final mode in AppThemeMode.values) mode: Text(mode.title),
+                },
+                onValueChanged: (mode) {
+                  if (mode != null) ThemeSetting.notifierOf(context).value = mode;
+                },
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -130,7 +166,7 @@ class _AccountGroup extends StatelessWidget {
     if (session.isSignedIn) {
       tile = CupertinoListTile(
         leading: const SettingsIcon(CupertinoIcons.square_arrow_right),
-        title: const Text('Выйти', style: TextStyle(color: AppColors.danger)),
+        title: Text('Выйти', style: TextStyle(color: context.palette.danger)),
         onTap: session.signOut,
       );
     } else {
@@ -203,18 +239,18 @@ class ProfileHeader extends StatelessWidget {
             height: 64,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: AppColors.raised,
+              color: context.palette.raised,
               shape: BoxShape.circle,
-              border: Border.all(color: AppColors.line),
+              border: Border.all(color: context.palette.line),
             ),
-            child: Text(_initials, style: AppText.lead),
+            child: Text(_initials, style: context.text.lead),
           ),
           const SizedBox(width: Space.m),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(name ?? 'Гость', style: AppText.lead, maxLines: 1, overflow: TextOverflow.ellipsis),
+                Text(name ?? 'Гость', style: context.text.lead, maxLines: 1, overflow: TextOverflow.ellipsis),
                 const SizedBox(height: Space.xs),
                 SectionLabel(name == null ? 'вы не вошли' : 'покупатель'),
               ],
@@ -244,7 +280,7 @@ class OrdersScreen extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(top: Space.s, bottom: Space.l),
-          child: Text('Доступно после входа · ${session.name ?? '—'}', style: AppText.muted),
+          child: Text('Доступно после входа · ${session.name ?? '—'}', style: context.text.muted),
         ),
         SettingsGroup(
           title: 'последние',
@@ -271,7 +307,7 @@ class OrderStatus extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = status == 'получен' ? AppColors.success : AppColors.accent;
+    final color = status == 'получен' ? context.palette.success : context.palette.accent;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
@@ -280,7 +316,7 @@ class OrderStatus extends StatelessWidget {
       ),
       child: Text(
         status,
-        style: AppText.caption.copyWith(color: color, fontWeight: FontWeight.w600),
+        style: context.text.caption.copyWith(color: color, fontWeight: FontWeight.w600),
       ),
     );
   }
@@ -320,7 +356,7 @@ class _LoginScreenState extends State<LoginScreen> {
           onPressed: context.navigation.back,
           child: const Text('Отмена'),
         ),
-        border: const Border(bottom: BorderSide(color: AppColors.line, width: 0.5)),
+        border: Border(bottom: BorderSide(color: context.palette.line, width: 0.5)),
       ),
       child: SafeArea(
         child: Center(
@@ -345,18 +381,18 @@ class _LoginScreenState extends State<LoginScreen> {
       children: [
         const SectionLabel('guard'),
         const SizedBox(height: Space.s),
-        const Text('Заказы — только после входа', style: AppText.headline),
+        Text('Заказы — только после входа', style: context.text.headline),
         const SizedBox(height: Space.s),
-        Text('после входа вернёмся на ${widget.from ?? AppTab.profile.path}', style: AppText.label),
+        Text('после входа вернёмся на ${widget.from ?? AppTab.profile.path}', style: context.text.label),
         const SizedBox(height: Space.l),
         CupertinoTextField(
           controller: _name,
           placeholder: 'Имя',
           padding: const EdgeInsets.all(Space.m),
-          style: AppText.body,
+          style: context.text.body,
           decoration: BoxDecoration(
-            color: AppColors.raised,
-            border: Border.all(color: AppColors.line, width: 0.5),
+            color: context.palette.raised,
+            border: Border.all(color: context.palette.line, width: 0.5),
             borderRadius: BorderRadius.circular(Radii.tile),
           ),
           onSubmitted: (_) => _submit(),
@@ -387,13 +423,13 @@ class NotFoundScreen extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('404', style: AppText.title.copyWith(fontSize: 96, letterSpacing: -4)),
+              Text('404', style: context.text.title.copyWith(fontSize: 96, letterSpacing: -4)),
               const SizedBox(height: Space.s),
-              Text(location, style: AppText.label),
+              Text(location, style: context.text.label),
               const SizedBox(height: Space.m),
-              const Text('Такой страницы нет', style: AppText.lead),
+              Text('Такой страницы нет', style: context.text.lead),
               const SizedBox(height: Space.s),
-              const Text('Возможно, ссылка устарела или в адресе опечатка.', style: AppText.muted),
+              Text('Возможно, ссылка устарела или в адресе опечатка.', style: context.text.muted),
               const SizedBox(height: Space.l),
               CupertinoButton.filled(
                 borderRadius: BorderRadius.circular(Radii.pill),

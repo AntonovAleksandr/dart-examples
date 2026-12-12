@@ -41,7 +41,13 @@ PageRouteBuilder<T> fadeScaleRoute<T>({required RouteSettings settings, required
 
 /// Страница с переходом [fadeScaleTransition] — для декларативного Navigator(pages: …).
 class FadeScalePage<T> extends Page<T> {
-  const FadeScalePage({super.key, super.name, super.arguments, required this.child});
+  const FadeScalePage({
+    super.key,
+    super.name,
+    super.arguments,
+    super.restorationId,
+    required this.child,
+  });
 
   final Widget child;
 

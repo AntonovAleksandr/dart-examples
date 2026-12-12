@@ -14,7 +14,6 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:yx_navigation/yx_navigation.dart';
 import 'package:yx_navigation_flutter/yx_navigation_flutter.dart';
 
-import '../../core/theme.dart';
 import '../../shop/app_scope.dart';
 import '../../shop/model/product.dart';
 import '../../shop/navigation.dart';
@@ -28,7 +27,7 @@ import '../debug/navigation_debug_screen.dart';
 import '../debug/navigation_log.dart';
 import '../navigation_kind.dart';
 import '../product_transition.dart';
-import '../route_badge.dart';
+import '../app_chrome.dart';
 
 // Маршруты: только идентификаторы ──
 
@@ -463,9 +462,11 @@ class _YxNavigationAppState extends State<YxNavigationApp> {
         navigation: _navigation,
         child: CupertinoApp.router(
           title: 'MyShop · yx_navigation',
-          theme: appTheme,
           debugShowCheckedModeBanner: false,
-          builder: withRouteBadge,
+          // yx_navigation: Router восстанавливает только адрес (наш сериализатор пишет URL) → видимая вкладка;
+          // фоновые вкладки и выбор на карточке — нет. Проверено в state_restoration_test.
+          restorationScopeId: 'app',
+          builder: buildAppChrome, // тема и бейдж «где мы»
           routerConfig: _config,
         ),
       ),

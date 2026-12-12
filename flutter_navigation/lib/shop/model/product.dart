@@ -10,7 +10,7 @@ enum GarmentView { front, back, detail }
 enum Category {
   tops('tops', 'Футболки и худи', [GarmentKind.tee, GarmentKind.hoodie], 'Плотный хлопок, принты из лекции'),
   dresses('dresses', 'Платья', [GarmentKind.dress], 'От рубашки до миди — на каждый день'),
-  pants('pants', 'Брюки', [GarmentKind.pants], 'Карго, прямые джинсы и широкий крой'),
+  pants('pants', 'Брюки', [GarmentKind.pants], 'Прямые джинсы, чёрный деним и чинос'),
   outerwear('outerwear', 'Верхняя одежда', [GarmentKind.coat], 'Пальто, тренч и пуховик на зиму 26'),
   shoes('shoes', 'Обувь', [GarmentKind.sneaker], 'Кеды и кроссовки на каждый день'),
   accessories('accessories', 'Аксессуары', [

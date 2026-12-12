@@ -29,7 +29,8 @@ class ProductGallery extends StatefulWidget {
 }
 
 class _ProductGalleryState extends State<ProductGallery> {
-  final _controller = PageController();
+  // keepPage: false — номер кадра не пишем в PageStorage страницы (там уже лежит её прокрутка).
+  final _controller = PageController(keepPage: false);
   int _page = 0;
 
   @override
@@ -115,7 +116,7 @@ class _Thumbnail extends StatelessWidget {
         width: ProductGallery.thumbnailSize,
         height: ProductGallery.thumbnailSize * 5 / 4,
         foregroundDecoration: BoxDecoration(
-          border: Border.all(color: selected ? AppColors.ink : AppColors.line, width: selected ? 1.5 : 0.5),
+          border: Border.all(color: selected ? context.palette.ink : context.palette.line, width: selected ? 1.5 : 0.5),
           borderRadius: BorderRadius.circular(10),
         ),
         child: ProductImage(product: product, view: view, radius: 10),
@@ -148,7 +149,7 @@ class PageDots extends StatelessWidget {
                 width: i == current ? 20 : 6,
                 height: 6,
                 decoration: BoxDecoration(
-                  color: i == current ? AppColors.ink : AppColors.ink.withValues(alpha: 0.35),
+                  color: i == current ? context.palette.ink : context.palette.ink.withValues(alpha: 0.35),
                   borderRadius: BorderRadius.circular(Radii.pill),
                 ),
               ),
@@ -173,10 +174,10 @@ class OptionHeader extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 12),
       child: Row(
         children: [
-          Text(value == null ? title : '$title: ', style: AppText.body.copyWith(fontWeight: FontWeight.w600)),
+          Text(value == null ? title : '$title: ', style: context.text.body.copyWith(fontWeight: FontWeight.w600)),
           if (value != null)
             Flexible(
-              child: Text(value!, style: AppText.body, maxLines: 1, overflow: TextOverflow.ellipsis),
+              child: Text(value!, style: context.text.body, maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
           const Spacer(),
           ?trailing,
@@ -229,13 +230,13 @@ class _ColorSwatch extends StatelessWidget {
           padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            border: Border.all(color: selected ? AppColors.ink : const Color(0x00000000), width: 1.5),
+            border: Border.all(color: selected ? context.palette.ink : const Color(0x00000000), width: 1.5),
           ),
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: color.color,
               shape: BoxShape.circle,
-              border: Border.all(color: AppColors.ink.withValues(alpha: 0.15)),
+              border: Border.all(color: context.palette.ink.withValues(alpha: 0.15)),
             ),
           ),
         ),
@@ -295,8 +296,8 @@ class _SizePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textColor = soldOut
-        ? AppColors.muted.withValues(alpha: 0.6)
-        : (selected ? AppColors.bg : AppColors.ink);
+        ? context.palette.muted.withValues(alpha: 0.6)
+        : (selected ? context.palette.bg : context.palette.ink);
     return GestureDetector(
       onTap: soldOut ? null : onTap,
       child: AnimatedContainer(
@@ -305,8 +306,8 @@ class _SizePill extends StatelessWidget {
         constraints: const BoxConstraints(minWidth: 56),
         padding: const EdgeInsets.symmetric(horizontal: Space.m),
         decoration: BoxDecoration(
-          color: selected ? AppColors.ink : const Color(0x00000000),
-          border: Border.all(color: selected ? AppColors.ink : AppColors.line),
+          color: selected ? context.palette.ink : const Color(0x00000000),
+          border: Border.all(color: selected ? context.palette.ink : context.palette.line),
           borderRadius: BorderRadius.circular(Radii.pill),
         ),
         // widthFactor: 1 — «таблетка» по ширине текста, а не на всю строку.
@@ -314,7 +315,7 @@ class _SizePill extends StatelessWidget {
           widthFactor: 1,
           child: Text(
             size,
-            style: AppText.body.copyWith(
+            style: context.text.body.copyWith(
               fontSize: 15,
               fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
               color: textColor,
@@ -392,7 +393,7 @@ class _AddToCartBarState extends State<AddToCartBar> {
                   height: 50,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    border: Border.all(color: AppColors.line),
+                    border: Border.all(color: context.palette.line),
                     borderRadius: BorderRadius.circular(Radii.tile),
                   ),
                   child: HeartButton(productId: widget.product.id, size: 24),
@@ -414,12 +415,12 @@ class _AddToCartBarState extends State<AddToCartBar> {
           _CartState.added => _CartMessage(
             key: const ValueKey('added'),
             text: 'Добавлено ✓',
-            color: AppColors.success,
+            color: context.palette.success,
           ),
           _CartState.needSize => _CartMessage(
             key: const ValueKey('size'),
             text: 'Выберите размер',
-            color: AppColors.danger,
+            color: context.palette.danger,
           ),
           _CartState.idle => SizedBox.expand(
             key: const ValueKey('idle'),
@@ -452,7 +453,7 @@ class _PriceColumn extends StatelessWidget {
         if (showTitle)
           Text(
             product.title,
-            style: AppText.body.copyWith(fontWeight: FontWeight.w600),
+            style: context.text.body.copyWith(fontWeight: FontWeight.w600),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -460,11 +461,11 @@ class _PriceColumn extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.baseline,
           textBaseline: TextBaseline.alphabetic,
           children: [
-            Text(product.priceText, style: AppText.price.copyWith(fontSize: 18)),
+            Text(product.priceText, style: context.text.price.copyWith(fontSize: 18)),
             if (old != null) ...[
               const SizedBox(width: Space.s),
               Flexible(
-                child: Text(old, style: AppText.strike.copyWith(fontSize: 13), maxLines: 1, softWrap: false),
+                child: Text(old, style: context.text.strike.copyWith(fontSize: 13), maxLines: 1, softWrap: false),
               ),
             ],
           ],
@@ -490,7 +491,7 @@ class _CartMessage extends StatelessWidget {
       ),
       child: Text(
         text,
-        style: AppText.body.copyWith(color: color, fontWeight: FontWeight.w600),
+        style: context.text.body.copyWith(color: color, fontWeight: FontWeight.w600),
       ),
     );
   }
@@ -524,12 +525,12 @@ class _ExpandableSectionState extends State<ExpandableSection> {
             child: Row(
               children: [
                 Expanded(
-                  child: Text(widget.title, style: AppText.body.copyWith(fontWeight: FontWeight.w600)),
+                  child: Text(widget.title, style: context.text.body.copyWith(fontWeight: FontWeight.w600)),
                 ),
                 AnimatedRotation(
                   turns: _open ? 0.5 : 0,
                   duration: const Duration(milliseconds: 200),
-                  child: const Icon(CupertinoIcons.chevron_down, size: 16, color: AppColors.muted),
+                  child: Icon(CupertinoIcons.chevron_down, size: 16, color: context.palette.muted),
                 ),
               ],
             ),
@@ -564,13 +565,13 @@ class WatchersCounter extends StatelessWidget {
           Container(
             width: 8,
             height: 8,
-            decoration: const BoxDecoration(color: AppColors.accent, shape: BoxShape.circle),
+            decoration: BoxDecoration(color: context.palette.accent, shape: BoxShape.circle),
           ),
           const SizedBox(width: Space.s),
           Flexible(
             child: Text(
               count == null ? 'подключаемся…' : 'сейчас смотрят: $count',
-              style: AppText.caption,
+              style: context.text.caption,
               overflow: TextOverflow.ellipsis,
             ),
           ),
@@ -593,9 +594,9 @@ class InfoRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         children: [
-          Icon(icon, size: 18, color: AppColors.muted),
+          Icon(icon, size: 18, color: context.palette.muted),
           const SizedBox(width: 12),
-          Expanded(child: Text(text, style: AppText.muted)),
+          Expanded(child: Text(text, style: context.text.muted)),
         ],
       ),
     );
@@ -715,12 +716,11 @@ class SizeChartSheet extends StatelessWidget {
   }
 
   static const _sheetMaxWidth = 640.0;
-  static const _line = BorderSide(color: AppColors.line, width: 0.5);
 
   @override
   Widget build(BuildContext context) {
     return ColoredBox(
-      color: AppColors.bg,
+      color: context.palette.bg,
       child: ListView(
         controller: scrollController,
         padding: EdgeInsets.fromLTRB(
@@ -737,15 +737,15 @@ class SizeChartSheet extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _header(context),
-                  const Text('Таблица размеров', style: AppText.headline),
+                  Text('Таблица размеров', style: context.text.headline),
                   const SizedBox(height: Space.l),
-                  _table(),
+                  _table(context),
                   const SizedBox(height: Space.m),
-                  Text(_unitsNote, style: AppText.caption),
+                  Text(_unitsNote, style: context.text.caption),
                   const SizedBox(height: Space.l),
-                  const Text('Как вам подойдёт', style: AppText.lead),
+                  Text('Как вам подойдёт', style: context.text.lead),
                   const SizedBox(height: Space.s),
-                  Text(product.fit, style: AppText.muted),
+                  Text(product.fit, style: context.text.muted),
                 ],
               ),
             ),
@@ -770,12 +770,13 @@ class SizeChartSheet extends StatelessWidget {
     );
   }
 
-  Widget _table() {
-    final cellStyle = AppText.body.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+  Widget _table(BuildContext context) {
+    final cellStyle = context.text.body.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+    final line = BorderSide(color: context.palette.line, width: 0.5);
     return Table(
-      border: const TableBorder(top: _line, bottom: _line, horizontalInside: _line),
+      border: TableBorder(top: line, bottom: line, horizontalInside: line),
       children: [
-        _row(_headerCells, AppText.label),
+        _row(_headerCells, context.text.label),
         for (final row in _rows) _row(row, cellStyle),
       ],
     );

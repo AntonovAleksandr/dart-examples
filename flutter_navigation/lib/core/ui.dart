@@ -13,16 +13,18 @@ bool isWide(BuildContext context) => MediaQuery.sizeOf(context).width >= wideLay
 
 /// Метка раздела моноширинным шрифтом в скобках, как на слайдах: `[ НОВИНКИ ]`.
 class SectionLabel extends StatelessWidget {
-  const SectionLabel(this.text, {super.key, this.color = AppColors.muted});
+  const SectionLabel(this.text, {super.key, this.color});
 
   final String text;
-  final Color color;
+
+  /// По умолчанию — второстепенный цвет палитры.
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
     return Text(
       '[ ${text.toUpperCase()} ]',
-      style: AppText.label.copyWith(color: color),
+      style: context.text.label.copyWith(color: color ?? context.palette.muted),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
     );
@@ -39,8 +41,8 @@ class ThinDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (isVertical) return Container(width: _thickness, color: AppColors.line);
-    return Container(height: _thickness, color: AppColors.line);
+    if (isVertical) return Container(width: _thickness, color: context.palette.line);
+    return Container(height: _thickness, color: context.palette.line);
   }
 }
 
@@ -55,9 +57,9 @@ class SettingsGroup extends StatelessWidget {
   Widget build(BuildContext context) {
     return CupertinoListSection.insetGrouped(
       margin: const EdgeInsets.only(bottom: Space.l),
-      backgroundColor: AppColors.bg,
-      separatorColor: AppColors.line,
-      decoration: BoxDecoration(color: AppColors.raised, borderRadius: BorderRadius.circular(Radii.tile)),
+      backgroundColor: context.palette.bg,
+      separatorColor: context.palette.line,
+      decoration: BoxDecoration(color: context.palette.raised, borderRadius: BorderRadius.circular(Radii.tile)),
       header: Padding(
         padding: const EdgeInsets.only(left: Space.xs),
         child: SectionLabel(title),
@@ -83,8 +85,8 @@ class SettingsIcon extends StatelessWidget {
       width: _size,
       height: _size,
       alignment: Alignment.center,
-      decoration: BoxDecoration(color: AppColors.line, borderRadius: BorderRadius.circular(_radius)),
-      child: Icon(icon, size: _iconSize, color: AppColors.ink),
+      decoration: BoxDecoration(color: context.palette.line, borderRadius: BorderRadius.circular(_radius)),
+      child: Icon(icon, size: _iconSize, color: context.palette.ink),
     );
   }
 }
@@ -101,7 +103,7 @@ class NotifierSwitch extends StatelessWidget {
       valueListenable: notifier,
       builder: (context, isOn, _) => CupertinoSwitch(
         value: isOn,
-        activeTrackColor: AppColors.accent,
+        activeTrackColor: context.palette.accent,
         onChanged: (value) => notifier.value = value,
       ),
     );

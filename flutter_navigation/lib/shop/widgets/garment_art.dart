@@ -38,9 +38,9 @@ class GarmentArt extends StatelessWidget {
       aspectRatio: 1,
       child: RepaintBoundary(
         child: DecoratedBox(
-          decoration: const BoxDecoration(
-            gradient: _studio,
-            borderRadius: BorderRadius.all(Radius.circular(10)),
+          decoration: BoxDecoration(
+            gradient: _studioGradient(context.palette),
+            borderRadius: const BorderRadius.all(Radius.circular(10)),
           ),
           child: Padding(
             padding: EdgeInsets.all(detail ? 0 : padding),
@@ -61,13 +61,13 @@ class GarmentArt extends StatelessWidget {
   }
 }
 
-/// Студийный фон: мягкое пятно света сверху-слева, края уходят в графит.
-const _studio = RadialGradient(
-  center: Alignment(-0.2, -0.4),
-  radius: 1.1,
-  colors: [Color(0xFF3A3A3A), AppColors.raised, Color(0xFF1E1E1E)],
-  stops: [0, 0.55, 1],
-);
+/// Студийный фон: мягкое пятно света сверху-слева, края уходят в тень — графит или светло-серый.
+RadialGradient _studioGradient(AppPalette palette) {
+  final colors = palette.isDark
+      ? [const Color(0xFF3A3A3A), palette.raised, const Color(0xFF1E1E1E)]
+      : [const Color(0xFFFFFFFF), palette.raisedLow, const Color(0xFFDCDCD8)];
+  return RadialGradient(center: const Alignment(-0.2, -0.4), radius: 1.1, colors: colors, stops: const [0, 0.55, 1]);
+}
 
 /// Рисует вещь вида [kind] в цветах [color] и [trim]; готовые картинки кеширует.
 class GarmentPainter extends CustomPainter {

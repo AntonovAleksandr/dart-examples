@@ -119,7 +119,7 @@ class _PaintedImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
-      decoration: const BoxDecoration(gradient: AppColors.imageGradient),
+      decoration: BoxDecoration(gradient: context.palette.imageGradient),
       child: SizedBox.expand(
         child: FittedBox(
           fit: BoxFit.cover,

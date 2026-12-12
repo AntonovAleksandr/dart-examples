@@ -82,17 +82,17 @@ class _Highlight extends StatelessWidget {
       clipBehavior: Clip.none,
       children: [
         child,
-        Positioned.fill(child: IgnorePointer(child: _frame())),
-        Positioned(right: 2, top: 2, child: IgnorePointer(child: _caption())),
+        Positioned.fill(child: IgnorePointer(child: _frame(context))),
+        Positioned(right: 2, top: 2, child: IgnorePointer(child: _caption(context))),
       ],
     );
   }
 
-  Widget _frame() {
+  Widget _frame(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
         border: Border.all(
-          color: Color.lerp(AppColors.line, AppColors.accent, intensity)!,
+          color: Color.lerp(context.palette.line, context.palette.accent, intensity)!,
           width: 1 + 2 * intensity,
         ),
         borderRadius: BorderRadius.circular(6),
@@ -100,11 +100,11 @@ class _Highlight extends StatelessWidget {
     );
   }
 
-  Widget _caption() {
+  Widget _caption(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-      color: AppColors.accent.withValues(alpha: 0.3 + 0.7 * intensity),
-      child: Text(caption, style: AppText.label.copyWith(color: AppColors.bg, fontSize: 9)),
+      color: context.palette.accent.withValues(alpha: 0.3 + 0.7 * intensity),
+      child: Text(caption, style: context.text.label.copyWith(color: context.palette.bg, fontSize: 9)),
     );
   }
 }

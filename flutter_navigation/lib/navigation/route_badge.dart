@@ -1,5 +1,5 @@
 // Бейдж «где мы» — для лекции: какая навигация, какой адрес, сколько экранов в стопке.
-//   • ставится через `builder:` у CupertinoApp — поверх всех маршрутов, включая логин и 404;
+//   • ставится через `builder:` у CupertinoApp (см. app_chrome.dart) — поверх всех маршрутов, включая логин и 404;
 //   • данные даёт сама навигация: AppNavigation.routeChanges + currentRoute;
 //   • включается в профиле (AppDependencies.showRouteBadge).
 import 'package:cupertino_ui/cupertino_ui.dart';
@@ -8,9 +8,6 @@ import '../core/theme.dart';
 import '../shop/app_scope.dart';
 import '../shop/navigation.dart';
 import 'debug/route_changes_builder.dart';
-
-/// Для `CupertinoApp(builder: withRouteBadge)`: кладёт бейдж поверх приложения.
-Widget withRouteBadge(BuildContext context, Widget? app) => RouteBadgeOverlay(child: app!);
 
 /// Показывает [RouteBadge] в правом верхнем углу, пока включён переключатель в профиле.
 class RouteBadgeOverlay extends StatelessWidget {
@@ -60,13 +57,13 @@ class RouteBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: Space.s, vertical: Space.xs),
       decoration: BoxDecoration(
-        color: AppColors.glass,
-        border: Border.all(color: AppColors.line),
+        color: context.palette.glass,
+        border: Border.all(color: context.palette.line),
         borderRadius: BorderRadius.circular(Radii.pill),
       ),
       // Свой DefaultTextStyle: над маршрутами нет стиля текста от страниц.
       child: DefaultTextStyle(
-        style: AppText.label.copyWith(color: AppColors.ink),
+        style: context.text.label.copyWith(color: context.palette.ink),
         child: RouteChangesBuilder(
           listenable: navigation.routeChanges,
           builder: (context) => Text(_describe(), maxLines: 1, overflow: TextOverflow.ellipsis),

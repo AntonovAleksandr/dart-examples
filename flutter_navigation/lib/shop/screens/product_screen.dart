@@ -44,12 +44,12 @@ class ProductScreen extends StatelessWidget {
         return CupertinoPageScaffold(
           navigationBar: CupertinoNavigationBar(
             // Непрозрачный навбар: галерея начинается под ним и может тянуться при overscroll.
-            backgroundColor: AppColors.bg,
+            backgroundColor: context.palette.bg,
             middle: Text(
               state is AsyncError ? 'Нет такого товара' : (product?.title ?? ''),
               overflow: TextOverflow.ellipsis,
             ),
-            border: const Border(bottom: BorderSide(color: AppColors.line, width: 0.5)),
+            border: Border(bottom: BorderSide(color: context.palette.line, width: 0.5)),
           ),
           // Один пульс на экран — для скелетона карточки и лент «Похожие».
           child: SkeletonPulse(
@@ -77,21 +77,47 @@ class ProductView extends StatefulWidget {
   State<ProductView> createState() => _ProductViewState();
 }
 
-class _ProductViewState extends State<ProductView> {
-  late ProductColor _color = widget.product.colors.first;
-
-  // Размер нужен только кнопке в момент нажатия — храним без setState, лишних перестроек нет.
-  late String? _size = _defaultSize;
+class _ProductViewState extends State<ProductView> with RestorationMixin {
+  // Выбор переживает смерть процесса: Restorable-значения пишутся в bucket маршрута.
+  // Цвет — индексом, размер — строкой: в bucket кладут только простые значения.
+  final _colorIndex = RestorableInt(0);
+  late final _size = RestorableStringN(_defaultSize);
 
   String? get _defaultSize => widget.product.sizes.length == 1 ? widget.product.sizes.first : null;
+
+  /// Свой id у каждого товара: восстановится выбор именно этой карточки.
+  @override
+  String get restorationId => 'product-${widget.product.id}';
+
+  @override
+  void restoreState(RestorationBucket? oldBucket, bool initialRestore) {
+    registerForRestoration(_colorIndex, 'color');
+    registerForRestoration(_size, 'size');
+  }
+
+  /// Выбранный размер — для тестов восстановления.
+  @visibleForTesting
+  String? get selectedSize => _size.value;
+
+  ProductColor get _color {
+    final colors = widget.product.colors;
+    return colors[_colorIndex.value.clamp(0, colors.length - 1)];
+  }
 
   @override
   void didUpdateWidget(ProductView old) {
     super.didUpdateWidget(old);
     if (old.product.id != widget.product.id) {
-      _color = widget.product.colors.first;
-      _size = _defaultSize;
+      _colorIndex.value = 0;
+      _size.value = _defaultSize;
     }
+  }
+
+  @override
+  void dispose() {
+    _colorIndex.dispose();
+    _size.dispose();
+    super.dispose();
   }
 
   /// Перекрашенная копия — только для картинки; id, цена и остальное те же.
@@ -109,6 +135,8 @@ class _ProductViewState extends State<ProductView> {
         return Stack(
           children: [
             CustomScrollView(
+              // Позиция прокрутки — в PageStorage вкладки: карточку пересобрали — offset на месте.
+              key: PageStorageKey<String>('product-${widget.product.id}'),
               slivers: [
                 if (!wide)
                   SliverPersistentHeader(
@@ -135,7 +163,7 @@ class _ProductViewState extends State<ProductView> {
               left: 0,
               right: 0,
               bottom: 0,
-              child: AddToCartBar(product: widget.product, selectedSize: () => _size, showTitle: wide),
+              child: AddToCartBar(product: widget.product, selectedSize: () => _size.value, showTitle: wide),
             ),
           ],
         );
@@ -146,9 +174,10 @@ class _ProductViewState extends State<ProductView> {
   Widget _details() => ProductDetails(
     product: widget.product,
     color: _color,
-    onColorChanged: (color) => setState(() => _color = color),
-    initialSize: _size,
-    onSizeChanged: (size) => _size = size,
+    onColorChanged: (color) => setState(() => _colorIndex.value = widget.product.colors.indexOf(color)),
+    initialSize: _size.value,
+    // Размер нужен только кнопке в момент нажатия — без setState, лишних перестроек нет.
+    onSizeChanged: (size) => _size.value = size,
   );
 
   /// Мобилка: галерея-шапка выше, здесь — только описание.
@@ -200,7 +229,7 @@ class _ProductViewState extends State<ProductView> {
 
 /// Шапка-галерея: при прокрутке уходит медленнее контента (параллакс), при оттягивании — растёт.
 class _GalleryHeader extends SliverPersistentHeaderDelegate {
-  _GalleryHeader({required this.product, required this.height});
+  const _GalleryHeader({required this.product, required this.height});
 
   final Product product;
   final double height;
@@ -275,7 +304,7 @@ class ProductDetails extends StatelessWidget {
                   padding: EdgeInsets.zero,
                   minimumSize: const Size(44, 28),
                   onPressed: () => SizeChartSheet.show(context, product),
-                  child: Text('Таблица размеров', style: AppText.muted.copyWith(color: AppColors.accent)),
+                  child: Text('Таблица размеров', style: context.text.muted.copyWith(color: context.palette.accent)),
                 )
               : null,
         ),
@@ -313,11 +342,11 @@ class ProductHeading extends StatelessWidget {
           children: [
             Flexible(child: SectionLabel(product.category.title)),
             const SizedBox(width: 12),
-            Text(product.sku, style: AppText.label),
+            Text(product.sku, style: context.text.label),
           ],
         ),
         const SizedBox(height: Space.s),
-        Text(product.title, style: AppText.headline),
+        Text(product.title, style: context.text.headline),
         const SizedBox(height: 12),
         Wrap(
           spacing: Space.s,
@@ -325,8 +354,8 @@ class ProductHeading extends StatelessWidget {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             RatingStars(rating: product.rating),
-            Text(product.ratingText, style: AppText.body.copyWith(fontWeight: FontWeight.w600)),
-            Text(product.reviewsText, style: AppText.muted),
+            Text(product.ratingText, style: context.text.body.copyWith(fontWeight: FontWeight.w600)),
+            Text(product.reviewsText, style: context.text.muted),
           ],
         ),
         const SizedBox(height: Space.m),
@@ -335,14 +364,14 @@ class ProductHeading extends StatelessWidget {
           runSpacing: Space.s,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Text(product.priceText, style: AppText.priceLarge),
-            if (oldPrice != null) Text(oldPrice, style: AppText.strike.copyWith(fontSize: 17)),
+            Text(product.priceText, style: context.text.priceLarge),
+            if (oldPrice != null) Text(oldPrice, style: context.text.strike.copyWith(fontSize: 17)),
             if (discount != null) DiscountBadge(percent: discount, large: true),
           ],
         ),
         if (product.savingText != null) ...[
           const SizedBox(height: Space.xs),
-          Text(product.savingText!, style: AppText.muted.copyWith(color: AppColors.accent)),
+          Text(product.savingText!, style: context.text.muted.copyWith(color: context.palette.accent)),
         ],
         const SizedBox(height: 12),
         WatchersCounter(productId: product.id),
@@ -369,22 +398,22 @@ class ProductSections extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(product.composition, style: AppText.body),
+              Text(product.composition, style: context.text.body),
               const SizedBox(height: Space.s),
               for (final line in product.care) BulletLine(line),
             ],
           ),
         ),
-        const ExpandableSection(
+        ExpandableSection(
           title: 'Доставка и возврат',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Курьером или в пункт выдачи за 1–3 дня. Бесплатно от 5 000 ₽.', style: AppText.body),
-              SizedBox(height: Space.s),
+              Text('Курьером или в пункт выдачи за 1–3 дня. Бесплатно от 5 000 ₽.', style: context.text.body),
+              const SizedBox(height: Space.s),
               Text(
                 'Примерка перед оплатой. Вернуть можно в течение 14 дней, если вещь не носили и бирки на месте.',
-                style: AppText.muted,
+                style: context.text.muted,
               ),
             ],
           ),
@@ -407,15 +436,15 @@ class ProductDescription extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Описание', style: AppText.body.copyWith(fontWeight: FontWeight.w600)),
+          Text('Описание', style: context.text.body.copyWith(fontWeight: FontWeight.w600)),
           const SizedBox(height: 12),
           Text(
             product.description,
-            style: AppText.body.copyWith(height: 1.55, color: const Color(0xFFDDDDDD)),
+            style: context.text.body.copyWith(height: 1.55, color: context.palette.ink.withValues(alpha: 0.87)),
           ),
           if (product.details.isNotEmpty) ...[
             const SizedBox(height: Space.l),
-            Text('Детали', style: AppText.body.copyWith(fontWeight: FontWeight.w600)),
+            Text('Детали', style: context.text.body.copyWith(fontWeight: FontWeight.w600)),
             const SizedBox(height: Space.s),
             for (final line in product.details) BulletLine(line),
           ],
@@ -423,12 +452,12 @@ class ProductDescription extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Padding(
-                padding: EdgeInsets.only(top: 2),
-                child: Icon(CupertinoIcons.person, size: 18, color: AppColors.muted),
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Icon(CupertinoIcons.person, size: 18, color: context.palette.muted),
               ),
               const SizedBox(width: 12),
-              Expanded(child: Text(product.fit, style: AppText.muted)),
+              Expanded(child: Text(product.fit, style: context.text.muted)),
             ],
           ),
         ],
@@ -450,8 +479,8 @@ class BulletLine extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('—  ', style: AppText.muted),
-          Expanded(child: Text(text, style: AppText.muted)),
+          Text('—  ', style: context.text.muted),
+          Expanded(child: Text(text, style: context.text.muted)),
         ],
       ),
     );

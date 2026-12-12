@@ -8,7 +8,6 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 
-import '../../core/theme.dart';
 import '../../shop/app_scope.dart';
 import '../../shop/model/product.dart';
 import '../../shop/navigation.dart';
@@ -17,7 +16,7 @@ import '../debug/navigation_debug_node.dart';
 import '../debug/navigation_log.dart';
 import '../navigation_kind.dart';
 import '../product_transition.dart';
-import '../route_badge.dart';
+import '../app_chrome.dart';
 import 'pages.dart';
 
 part 'auto_route_app.gr.dart';
@@ -146,9 +145,11 @@ class _AutoRouteAppState extends State<AutoRouteApp> {
         navigation: _navigation,
         child: CupertinoApp.router(
           title: 'MyShop · auto_route',
-          theme: appTheme,
           debugShowCheckedModeBanner: false,
-          builder: withRouteBadge,
+          // auto_route: Router восстанавливает адрес → стопка видимой вкладки, как по диплинку; выбор на карточке
+          // возвращается (страницы восстанавливаемые), фоновые вкладки — нет. Проверено в state_restoration_test.
+          restorationScopeId: 'app',
+          builder: buildAppChrome, // тема и бейдж «где мы»
           routerConfig: _router.config(
             // includePrefixMatches: /catalog/dresses/product/5 → каталог + раздел + товар, а не один товар.
             includePrefixMatches: true,

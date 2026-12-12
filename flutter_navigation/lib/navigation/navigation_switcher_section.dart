@@ -45,7 +45,7 @@ class NavigationSwitcherSection extends StatelessWidget {
             title: Text(kind.title),
             subtitle: Text(kind.idea),
             trailing: kind == switcher.kind
-                ? const Icon(CupertinoIcons.checkmark_alt, color: AppColors.accent)
+                ? Icon(CupertinoIcons.checkmark_alt, color: context.palette.accent)
                 : null,
             onTap: () => switcher.switchTo(kind),
           ),

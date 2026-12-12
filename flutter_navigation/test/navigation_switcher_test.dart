@@ -6,6 +6,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_navigation/navigation/debug/navigation_debug_screen.dart';
 import 'package:flutter_navigation/navigation/navigation_switcher.dart';
 import 'package:flutter_navigation/shop/navigation.dart';
+import 'package:flutter_navigation/shop/screens/account_screens.dart';
 import 'package:flutter_navigation/shop/screens/product_screen.dart';
 import 'package:flutter_navigation/shop/state/favorites_scope.dart';
 import 'package:flutter_navigation/shop/widgets/common.dart';
@@ -57,7 +58,9 @@ void main() {
     shell().navigation.openTab(AppTab.profile);
     await settle();
     final routerApiTile = find.text(NavigationKind.routerApi.title);
-    await tester.ensureVisible(routerApiTile);
+    final profileScroll = find.descendant(of: find.byType(ProfileScreen), matching: find.byType(Scrollable));
+    await tester.scrollUntilVisible(routerApiTile, 200, scrollable: profileScroll.first);
+    await tester.pump();
     await tester.tap(routerApiTile);
     await settle();
     expect(NavigationProvider.of(shell()).kind, NavigationKind.routerApi);

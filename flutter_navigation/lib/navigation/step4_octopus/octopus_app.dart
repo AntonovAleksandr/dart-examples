@@ -13,7 +13,6 @@ import 'dart:convert';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:octopus/octopus.dart';
 
-import '../../core/theme.dart';
 import '../../shop/app_scope.dart';
 import '../../shop/model/product.dart';
 import '../../shop/navigation.dart';
@@ -27,7 +26,7 @@ import '../debug/navigation_debug_screen.dart';
 import '../debug/navigation_log.dart';
 import '../navigation_kind.dart';
 import '../product_transition.dart';
-import '../route_badge.dart';
+import '../app_chrome.dart';
 
 /// Имя узла-стопки вкладки: `catalog-tab` хранит стопку каталога.
 String tabStackName(AppTab tab) => '${tab.name}-tab';
@@ -398,9 +397,11 @@ class _OctopusAppState extends State<OctopusApp> {
         navigation: _navigation,
         child: CupertinoApp.router(
           title: 'MyShop · octopus',
-          theme: appTheme,
           debugShowCheckedModeBanner: false,
-          builder: withRouteBadge,
+          // octopus: Router восстанавливает адрес → видимая вкладка; фоновые вкладки и выбор на карточке — нет
+          // (у BucketNavigator нет restorationScopeId). Проверено в state_restoration_test.
+          restorationScopeId: 'app',
+          builder: buildAppChrome, // тема и бейдж «где мы»
           routerConfig: _router.config,
         ),
       ),

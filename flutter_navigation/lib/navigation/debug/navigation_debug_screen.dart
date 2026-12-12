@@ -2,6 +2,7 @@
 //   • шапка: подход, идея, путь данных от адреса до экрана;
 //   • «Адрес»: сегменты пути, query, параметры верхнего экрана;
 //   • «Состояние»: собственная модель роутера деревом (стопки, страницы, узлы);
+//   • «Что переживёт»: смену вкладки, F5 / ссылку, смерть процесса — для текущего подхода;
 //   • «Журнал»: push / pop / go / guard… — откуда → куда, глубина стопки;
 //   • «Попробовать»: кнопки типовых действий — смотрим, как меняются дерево и журнал.
 import 'package:cupertino_ui/cupertino_ui.dart';
@@ -11,18 +12,19 @@ import '../../core/ui.dart';
 import '../../shop/app_scope.dart';
 import '../../shop/model/product.dart';
 import '../../shop/navigation.dart';
+import '../navigation_kind.dart';
 import 'navigation_debug_node.dart';
 import 'navigation_log.dart';
 import 'route_changes_builder.dart';
 
 /// Моноширинный текст для адресов, ключей и имён маршрутов.
-const _mono = TextStyle(
-  fontFamily: AppFonts.mono,
-  fontFamilyFallback: AppFonts.monoFallback,
-  fontSize: 13,
-  height: 1.35,
-  color: AppColors.ink,
-);
+TextStyle _monoStyle(BuildContext context) => TextStyle(
+      fontFamily: AppFonts.mono,
+      fontFamilyFallback: AppFonts.monoFallback,
+      fontSize: 13,
+      height: 1.35,
+      color: context.palette.ink,
+    );
 
 /// Инспектор навигации: обновляется на каждую смену стопки и каждую запись журнала.
 class NavigationDebugScreen extends StatelessWidget {
@@ -37,9 +39,9 @@ class NavigationDebugScreen extends StatelessWidget {
         listenable: Listenable.merge([navigation.routeChanges, log]),
         builder: (context) => CustomScrollView(
           slivers: [
-            const CupertinoSliverNavigationBar(
-              largeTitle: Text('Навигация'),
-              border: Border(bottom: BorderSide(color: AppColors.line, width: 0.5)),
+            CupertinoSliverNavigationBar(
+              largeTitle: const Text('Навигация'),
+              border: Border(bottom: BorderSide(color: context.palette.line, width: 0.5)),
             ),
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(Space.m, Space.s, Space.m, Space.xxl),
@@ -48,6 +50,7 @@ class NavigationDebugScreen extends StatelessWidget {
                   _ApproachHeader(navigation: navigation),
                   _AddressSection(navigation: navigation),
                   _StateSection(nodes: navigation.debugTree),
+                  _SurvivalSection(kind: navigation.kind),
                   _LogSection(log: log),
                   _TryItSection(navigation: navigation),
                 ],
@@ -111,9 +114,9 @@ class _KeyValueRow extends StatelessWidget {
         children: [
           SizedBox(
             width: _nameWidth,
-            child: Text(name, style: _mono.copyWith(color: AppColors.muted)),
+            child: Text(name, style: _monoStyle(context).copyWith(color: context.palette.muted)),
           ),
-          Expanded(child: Text(value, style: _mono)),
+          Expanded(child: Text(value, style: _monoStyle(context))),
         ],
       ),
     );
@@ -127,7 +130,7 @@ class _EmptyNote extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) => Text(text, style: AppText.caption);
+  Widget build(BuildContext context) => Text(text, style: context.text.caption);
 }
 
 // 1. Шапка ──
@@ -144,9 +147,9 @@ class _ApproachHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(kind.title, style: AppText.headline),
+        Text(kind.title, style: context.text.headline),
         const SizedBox(height: Space.xs),
-        Text(kind.idea, style: AppText.muted),
+        Text(kind.idea, style: context.text.muted),
         const SizedBox(height: Space.m),
         _Pipeline(steps: kind.pipeline),
       ],
@@ -168,7 +171,7 @@ class _Pipeline extends StatelessWidget {
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         for (final (index, step) in steps.indexed) ...[
-          if (index > 0) Text('→', style: _mono.copyWith(color: AppColors.muted)),
+          if (index > 0) Text('→', style: _monoStyle(context).copyWith(color: context.palette.muted)),
           _Pill(step),
         ],
       ],
@@ -177,20 +180,22 @@ class _Pipeline extends StatelessWidget {
 }
 
 class _Pill extends StatelessWidget {
-  const _Pill(this.text, {this.color = AppColors.ink});
+  const _Pill(this.text, {this.color});
 
   final String text;
-  final Color color;
+
+  /// По умолчанию — основной цвет текста.
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: Space.s, vertical: 2),
       decoration: BoxDecoration(
-        border: Border.all(color: AppColors.line),
+        border: Border.all(color: context.palette.line),
         borderRadius: BorderRadius.circular(Radii.pill),
       ),
-      child: Text(text, style: _mono.copyWith(color: color)),
+      child: Text(text, style: _monoStyle(context).copyWith(color: color ?? context.palette.ink)),
     );
   }
 }
@@ -214,7 +219,7 @@ class _AddressSection extends StatelessWidget {
     return _Section(
       title: 'адрес',
       children: [
-        Text(route.location, style: _mono.copyWith(color: AppColors.accent, fontSize: 15)),
+        Text(route.location, style: _monoStyle(context).copyWith(color: context.palette.accent, fontSize: 15)),
         const SizedBox(height: Space.s),
         for (final (index, segment) in uri.pathSegments.indexed)
           _KeyValueRow('путь[$index]', segment),
@@ -222,7 +227,7 @@ class _AddressSection extends StatelessWidget {
           _KeyValueRow('?$key', value),
         _KeyValueRow('стопка', '${route.stackDepth}'),
         const SizedBox(height: Space.s),
-        Text('экран получил', style: AppText.caption),
+        Text('экран получил', style: context.text.caption),
         if (params.isEmpty) const _EmptyNote('— без параметров')
         else
           for (final MapEntry(:key, :value) in params.entries) _KeyValueRow(key, value),
@@ -267,19 +272,62 @@ class _TreeRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = node.isActive ? AppColors.accent : AppColors.ink;
+    final color = node.isActive ? context.palette.accent : context.palette.ink;
     return Padding(
       padding: EdgeInsets.only(left: depth * _indent, top: 2, bottom: 2),
       child: Text.rich(
         TextSpan(
           children: [
-            TextSpan(text: depth == 0 ? '■ ' : '└ ', style: TextStyle(color: AppColors.muted)),
+            TextSpan(text: depth == 0 ? '■ ' : '└ ', style: TextStyle(color: context.palette.muted)),
             TextSpan(text: node.label, style: TextStyle(color: color)),
             if (node.detail.isNotEmpty)
-              TextSpan(text: '  ${node.detail}', style: TextStyle(color: AppColors.muted)),
+              TextSpan(text: '  ${node.detail}', style: TextStyle(color: context.palette.muted)),
           ],
         ),
-        style: _mono,
+        style: _monoStyle(context),
+      ),
+    );
+  }
+}
+
+// «Что переживёт» ──
+
+/// Три строки: смена вкладки, F5 / ссылка, смерть процесса.
+class _SurvivalSection extends StatelessWidget {
+  const _SurvivalSection({required this.kind});
+
+  final NavigationKind kind;
+
+  @override
+  Widget build(BuildContext context) {
+    return _Section(
+      title: 'что переживёт',
+      children: [
+        const _SurvivalRow(event: 'смену вкладки', answer: NavigationKind.survivesTabSwitch),
+        _SurvivalRow(event: 'F5 / ссылку', answer: '${kind.survivesReload} ${NavigationKind.lostOnReload}'),
+        _SurvivalRow(event: 'смерть процесса', answer: kind.survivesProcessDeath),
+      ],
+    );
+  }
+}
+
+class _SurvivalRow extends StatelessWidget {
+  const _SurvivalRow({required this.event, required this.answer});
+
+  final String event;
+  final String answer;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: Space.xs),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(event, style: _monoStyle(context).copyWith(color: context.palette.accent)),
+          const SizedBox(height: 2),
+          Text(answer, style: context.text.body.copyWith(fontSize: 14)),
+        ],
       ),
     );
   }
@@ -302,7 +350,7 @@ class _LogSection extends StatelessWidget {
         padding: EdgeInsets.zero,
         minimumSize: Size.zero,
         onPressed: events.isEmpty ? null : log.clear,
-        child: Text('очистить', style: AppText.caption.copyWith(color: AppColors.accent)),
+        child: Text('очистить', style: context.text.caption.copyWith(color: context.palette.accent)),
       ),
       children: [
         if (events.isEmpty) const _EmptyNote('Пока пусто — нажмите что-нибудь ниже.'),
@@ -326,18 +374,18 @@ class _LogRow extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text(_clock(event.time), style: _mono.copyWith(color: AppColors.muted)),
+              Text(_clock(event.time), style: _monoStyle(context).copyWith(color: context.palette.muted)),
               const SizedBox(width: Space.s),
-              _Pill(event.type.label, color: _typeColor(event.type)),
+              _Pill(event.type.label, color: _typeColor(context, event.type)),
               if (event.stackDepth != null) ...[
                 const SizedBox(width: Space.s),
-                Text('стопка ${event.stackDepth}', style: AppText.caption),
+                Text('стопка ${event.stackDepth}', style: context.text.caption),
               ],
             ],
           ),
           const SizedBox(height: 2),
-          Text('${event.from} → ${event.to}', style: _mono),
-          if (event.detail != null) Text(event.detail!, style: AppText.caption),
+          Text('${event.from} → ${event.to}', style: _monoStyle(context)),
+          if (event.detail != null) Text(event.detail!, style: context.text.caption),
         ],
       ),
     );
@@ -349,10 +397,10 @@ class _LogRow extends StatelessWidget {
     return '${twoDigits(time.hour)}:${twoDigits(time.minute)}:${twoDigits(time.second)}';
   }
 
-  static Color _typeColor(NavigationEventType type) {
-    if (type == NavigationEventType.redirect) return AppColors.danger;
-    if (type == NavigationEventType.url) return AppColors.success;
-    return AppColors.accent;
+  static Color _typeColor(BuildContext context, NavigationEventType type) {
+    if (type == NavigationEventType.redirect) return context.palette.danger;
+    if (type == NavigationEventType.url) return context.palette.success;
+    return context.palette.accent;
   }
 }
 
@@ -442,12 +490,12 @@ class _ActionButton extends StatelessWidget {
     return CupertinoButton(
       padding: const EdgeInsets.symmetric(horizontal: Space.m, vertical: Space.s),
       minimumSize: Size.zero,
-      color: AppColors.raised,
+      color: context.palette.raised,
       borderRadius: BorderRadius.circular(Radii.tile),
       onPressed: onPressed,
       child: Text(
         label,
-        style: _mono.copyWith(color: onPressed == null ? AppColors.muted : AppColors.accent),
+        style: _monoStyle(context).copyWith(color: onPressed == null ? context.palette.muted : context.palette.accent),
       ),
     );
   }

@@ -4,12 +4,14 @@
 //   • RouterDelegate: хранит состояние, на каждое изменение строит Navigator(pages: [...]);
 //   • механизм go: адрес → вся стопка (`/catalog/dresses/product/5` = каталог + раздел + товар);
 //     push: положить экран поверх текущей стопки — адрес допишется сам;
-//   • guard — одно место: _showLocation; системная «назад» — popRoute.
+//   • guard — одно место: _showLocation; системная «назад» — popRoute;
+//   • стопки всех вкладок — в RouteInformation.state (history.state): назад/вперёд браузера вернёт все вкладки;
+//     history.state переживает назад/вперёд, не переживает новую вкладку;
+//   • restorationScopeId: Router сам восстанавливает RouteInformation после смерти процесса.
 // Цена: много кода руками. auto_route, octopus, yx_navigation делают это за нас.
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/foundation.dart' show SynchronousFuture;
 
-import '../../core/theme.dart';
 import '../../shop/app_scope.dart';
 import '../../shop/model/product.dart';
 import '../../shop/navigation.dart';
@@ -22,7 +24,7 @@ import '../debug/navigation_debug_screen.dart';
 import '../debug/navigation_log.dart';
 import '../navigation_kind.dart';
 import '../product_transition.dart';
-import '../route_badge.dart';
+import '../app_chrome.dart';
 
 // Состояние навигации ──
 
@@ -31,7 +33,29 @@ sealed class PageConfig {
   const PageConfig();
 
   /// Ключ страницы. Одинаковый ключ — Navigator обновит страницу на месте, без анимации.
+  /// Он же — restorationId страницы: по нему восстанавливается её состояние.
   String get key;
+
+  /// Для history.state: только простые значения.
+  Map<String, String> toJson();
+
+  /// Обратно из history.state; незнакомое — null.
+  static PageConfig? fromJson(Object? json) {
+    if (json is! Map) return null;
+    switch (json['page']) {
+      case 'category':
+        final category = Category.fromSlug(json['category'] as String?);
+        if (category == null) return null;
+        return CategoryPageConfig(category, Sort.fromQuery(json['sort'] as String?));
+      case 'product':
+        final id = json['id'];
+        return id is String ? ProductPageConfig(id) : null;
+      case 'orders':
+        return const OrdersPageConfig();
+      default:
+        return null;
+    }
+  }
 }
 
 /// Раздел каталога с сортировкой.
@@ -43,6 +67,9 @@ final class CategoryPageConfig extends PageConfig {
 
   @override
   String get key => 'category-${category.slug}';
+
+  @override
+  Map<String, String> toJson() => {'page': 'category', 'category': category.slug, 'sort': sort.query};
 }
 
 /// Карточка товара.
@@ -56,6 +83,10 @@ final class ProductPageConfig extends PageConfig {
 
   @override
   String get key => 'product-$id';
+
+  /// preview в history.state не пишем: объект не сериализуется.
+  @override
+  Map<String, String> toJson() => {'page': 'product', 'id': id};
 }
 
 /// Заказы — закрыты guard'ом.
@@ -64,12 +95,21 @@ final class OrdersPageConfig extends PageConfig {
 
   @override
   String get key => 'orders';
+
+  @override
+  Map<String, String> toJson() => const {'page': 'orders'};
 }
 
 /// Где мы: вкладка, её стопка и что открыто поверх вкладок (логин, 404).
 @immutable
 class AppLocation {
-  const AppLocation(this.tab, {this.stack = const [], this.loginFrom, this.unknownLocation});
+  const AppLocation(
+    this.tab, {
+    this.stack = const [],
+    this.loginFrom,
+    this.unknownLocation,
+    this.tabStacks,
+  });
 
   /// Адрес не распознан — 404 поверх шелла.
   const AppLocation.notFound(String location) : this(AppTab.home, unknownLocation: location);
@@ -82,6 +122,43 @@ class AppLocation {
 
   /// Не null — адрес не распознан.
   final String? unknownLocation;
+
+  /// Стопки всех вкладок — из history.state. null — пришёл голый адрес: он меняет только свою вкладку (go).
+  final Map<AppTab, List<PageConfig>>? tabStacks;
+
+  AppLocation withTabStacks(Map<AppTab, List<PageConfig>> stacks) => AppLocation(
+        tab,
+        stack: stack,
+        loginFrom: loginFrom,
+        unknownLocation: unknownLocation,
+        tabStacks: stacks,
+      );
+
+  // Стопки вкладок ⇄ history.state ──
+
+  /// `{'stacks': {'catalog': [{page: category, …}, {page: product, id: 5}], …}}`.
+  Map<String, Object?>? tabStacksToJson() {
+    final stacks = tabStacks;
+    if (stacks == null) return null;
+    return {
+      'stacks': {
+        for (final MapEntry(key: tab, value: pages) in stacks.entries)
+          tab.name: [for (final page in pages) page.toJson()],
+      },
+    };
+  }
+
+  static Map<AppTab, List<PageConfig>>? tabStacksFromJson(Object? state) {
+    if (state is! Map || state['stacks'] is! Map) return null;
+    final json = state['stacks'] as Map;
+    List<PageConfig> pagesOf(AppTab tab) {
+      final pages = json[tab.name];
+      if (pages is! List) return [];
+      return [for (final page in pages) ?PageConfig.fromJson(page)];
+    }
+
+    return {for (final tab in AppTab.values) tab: pagesOf(tab)};
+  }
 
   static const loginPath = '/profile/login';
 
@@ -164,15 +241,20 @@ class AppLocation {
 
 // Адрес ⇄ состояние ──
 
-/// Переводит адрес в AppLocation и обратно.
+/// Переводит адрес в AppLocation и обратно. Стопки всех вкладок — в RouteInformation.state.
+/// history.state: переживает назад/вперёд, не переживает новую вкладку и ссылку
+/// (и F5: при старте Flutter читает только адрес) — тогда работает обычный разбор адреса.
 class AppRouteParser extends RouteInformationParser<AppLocation> {
   @override
-  Future<AppLocation> parseRouteInformation(RouteInformation routeInformation) =>
-      SynchronousFuture(AppLocation.parse(routeInformation.uri));
+  Future<AppLocation> parseRouteInformation(RouteInformation routeInformation) {
+    final location = AppLocation.parse(routeInformation.uri);
+    final stacks = AppLocation.tabStacksFromJson(routeInformation.state);
+    return SynchronousFuture(stacks == null ? location : location.withTabStacks(stacks));
+  }
 
   @override
   RouteInformation restoreRouteInformation(AppLocation configuration) =>
-      RouteInformation(uri: configuration.toUri());
+      RouteInformation(uri: configuration.toUri(), state: configuration.tabStacksToJson());
 }
 
 // Делегат: состояние + сборка Navigator ──
@@ -210,6 +292,7 @@ class AppRouterDelegate extends RouterDelegate<AppLocation> with ChangeNotifier 
         stack: List.of(_stacks[_currentTab]!),
         loginFrom: _loginFrom,
         unknownLocation: _unknownLocation,
+        tabStacks: {for (final MapEntry(:key, :value) in _stacks.entries) key: List.of(value)},
       );
 
   /// Стопки всех вкладок — для вкладки «Навигация».
@@ -230,12 +313,22 @@ class AppRouterDelegate extends RouterDelegate<AppLocation> with ChangeNotifier 
     if (_needsLogin(location)) {
       _redirectToLogin(location);
     } else {
+      _restoreBackgroundTabs(location);
       _currentTab = location.tab;
       _stacks[location.tab] = List.of(location.stack);
       _loginFrom = location.loginFrom;
       _unknownLocation = location.unknownLocation;
     }
     notifyListeners();
+  }
+
+  /// Из history.state пришли стопки всех вкладок — возвращаем фоновые. Видимую задаёт адрес.
+  void _restoreBackgroundTabs(AppLocation location) {
+    final stacks = location.tabStacks;
+    if (stacks == null) return;
+    for (final MapEntry(key: tab, value: pages) in stacks.entries) {
+      if (tab != location.tab) _stacks[tab] = List.of(pages);
+    }
   }
 
   /// Guard: заказы — только после входа.
@@ -336,8 +429,9 @@ class AppRouterDelegate extends RouterDelegate<AppLocation> with ChangeNotifier 
   Widget build(BuildContext context) {
     return Navigator(
       key: _rootNavigatorKey,
+      restorationScopeId: 'root',
       pages: [
-        CupertinoPage(key: const ValueKey('shell'), child: _buildShell()),
+        CupertinoPage(key: const ValueKey('shell'), restorationId: 'shell', child: _buildShell()),
         if (_loginFrom != null)
           CupertinoPage(
             key: _loginPageKey,
@@ -373,6 +467,7 @@ class AppRouterDelegate extends RouterDelegate<AppLocation> with ChangeNotifier 
         controller: _heroControllers[tab]!,
         child: Navigator(
           key: _tabNavigatorKeys[tab],
+          restorationScopeId: 'tab-${tab.name}',
           // Вот она, декларативность: список страниц — из состояния.
           pages: tabPages(tab),
           onDidRemovePage: (page) => _onTabPageRemoved(tab, page),
@@ -383,7 +478,11 @@ class AppRouterDelegate extends RouterDelegate<AppLocation> with ChangeNotifier 
 
   /// Страницы Navigator'а вкладки: корень + стопка. Открыто и для вкладки «Навигация».
   List<Page<void>> tabPages(AppTab tab) => [
-        CupertinoPage(key: ValueKey('root-${tab.name}'), child: _tabRootScreen(tab)),
+        CupertinoPage(
+          key: ValueKey('root-${tab.name}'),
+          restorationId: 'root-${tab.name}',
+          child: _tabRootScreen(tab),
+        ),
         for (final page in _stacks[tab]!) _buildPage(page),
       ];
 
@@ -406,12 +505,20 @@ class AppRouterDelegate extends RouterDelegate<AppLocation> with ChangeNotifier 
     final key = ValueKey(page.key);
     switch (page) {
       case CategoryPageConfig(:final category, :final sort):
-        return CupertinoPage(key: key, child: CategoryScreen(category: category, sort: sort));
+        return CupertinoPage(
+          key: key,
+          restorationId: page.key,
+          child: CategoryScreen(category: category, sort: sort),
+        );
       case ProductPageConfig(:final id, :final preview):
         // Своя Page — свой переход (см. product_transition.dart).
-        return FadeScalePage(key: key, child: ProductScreen(id: id, preview: preview));
+        return FadeScalePage(
+          key: key,
+          restorationId: page.key, // размер и цвет на карточке восстановятся по этому id
+          child: ProductScreen(id: id, preview: preview),
+        );
       case OrdersPageConfig():
-        return CupertinoPage(key: key, child: const OrdersScreen());
+        return CupertinoPage(key: key, restorationId: page.key, child: const OrdersScreen());
     }
   }
 
@@ -470,9 +577,11 @@ class _RouterAppState extends State<RouterApp> {
         navigation: _navigation,
         child: CupertinoApp.router(
           title: 'MyShop · Navigator 2.0',
-          theme: appTheme,
           debugShowCheckedModeBanner: false,
-          builder: withRouteBadge,
+          // Восстановление: Router сохраняет RouteInformation (адрес + state со стопками) и при старте
+          // отдаёт её парсеру → setRestoredRoutePath; страницы с restorationId восстанавливают своё состояние.
+          restorationScopeId: 'app',
+          builder: buildAppChrome, // тема и бейдж «где мы»
           routerDelegate: _delegate,
           routeInformationParser: _parser,
           backButtonDispatcher: RootBackButtonDispatcher(),
